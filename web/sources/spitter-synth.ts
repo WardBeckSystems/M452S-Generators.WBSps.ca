@@ -6,7 +6,7 @@
  * keep the two in step.
  */
 
-export type SpitterPattern = 'sweep' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
+export type SpitterPattern = 'sweep' | 'sweepdown' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
 export type SpitterFault = 'clean' | 'noise' | 'badeq' | 'jitter' | 'drop' | 'slip' | 'biphase' | 'noclock';
 
 export interface SpitterParams {
@@ -63,10 +63,11 @@ export class SpitterSynth {
         v = amp * Math.sin(this.phase);
         this.phase = (this.phase + TWO_PI * p.tone / sr) % TWO_PI;
         break;
-      case 'sweep': { // 20 Hz → 20 kHz logarithmic, every SWEEP_S seconds
+      case 'sweep': case 'sweepdown': { // 20 Hz → 20 kHz logarithmic, every SWEEP_S seconds; sweepdown falls 20 kHz → 20 Hz
         const t = (this.t / sr) % SWEEP_S;
+        const up = p.pattern === 'sweep' ? t / SWEEP_S : 1 - t / SWEEP_S;
         v = amp * Math.sin(this.phase);
-        this.phase = (this.phase + TWO_PI * 20 * Math.pow(1000, t / SWEEP_S) / sr) % TWO_PI;
+        this.phase = (this.phase + TWO_PI * 20 * Math.pow(1000, up) / sr) % TWO_PI;
         break;
       }
       case 'white':

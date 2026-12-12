@@ -42,7 +42,7 @@ export interface Pod33Config {
 
 export interface BitBuddyConfig {
   /** Source: tone, noise, test patterns or a looped WAV / MP3 file. */
-  pattern: 'sweep' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
+  pattern: 'sweep' | 'sweepdown' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
   sampleRate: 48000 | 44100 | 32000 | 96000;
   proMode: boolean;            // true = Professional AES3, false = Consumer S/PDIF
   audioData: 'audio' | 'data'; // PCM audio or non-audio bitstream

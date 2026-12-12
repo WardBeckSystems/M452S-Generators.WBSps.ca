@@ -41,7 +41,8 @@ interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[]; st
 
 /** The SOURCE and LINE FAULT rings (dot-step.ts): two rows on the screen, what it is and what kind. */
 export const SOURCES: readonly StepOpt[] = [
-  ['sweep', 'Sweep', '20 Hz → 20 kHz', ['SWEEP', '20-20K']], ['tone', 'Tone', undefined, ['TONE', 'SINE']],
+  ['sweep', 'Sweep up', 'Ascending: 20 Hz → 20 kHz', ['SWEEP UP', '20-20K']], ['sweepdown', 'Sweep down', 'Descending: 20 kHz → 20 Hz', ['SWEEP DN', '20K-20']],
+  ['tone', 'Tone', undefined, ['TONE', 'SINE']],
   ['pink', 'Pink', undefined, ['PINK', 'NOISE']], ['white', 'White', undefined, ['WHITE', 'NOISE']], ['brown', 'Brown', undefined, ['BROWN', 'NOISE']],
   ['walk1s', 'Walking 1s', undefined, ['WALKING', '1S']], ['prbs', 'PRBS-15', undefined, ['PRBS-15', 'PATTERN']], ['minmax', 'Min/Max', undefined, ['MIN/MAX', 'PATTERN']],
 ];

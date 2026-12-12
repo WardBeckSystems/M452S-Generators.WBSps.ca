@@ -20,7 +20,7 @@ pub struct SpitterFile {
 
 #[derive(Clone)]
 pub struct SpitterParams {
-    /// sweep | tone | pink | white | brown | walk1s | prbs | minmax | file
+    /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax | file
     pub pattern: String,
     /// dBFS; None = OFF
     pub level: Option<f64>,
@@ -93,10 +93,12 @@ impl SpitterSynth {
                 self.phase = (self.phase + TWO_PI * self.p.tone / sr) % TWO_PI;
                 v
             }
-            "sweep" => {
-                // 20 Hz → 20 kHz logarithmic, every SWEEP_S seconds
+            "sweep" | "sweepdown" => {
+                // 20 Hz → 20 kHz logarithmic, every SWEEP_S seconds; sweepdown the same falling, 20 kHz → 20 Hz
+                // (user, 2026-12-12: "an ASSENDING tone … so we can offer both")
                 let t = (self.t as f64 / sr) % SWEEP_S;
-                let f = 20.0 * 1000f64.powf(t / SWEEP_S);
+                let up = if self.p.pattern == "sweep" { t / SWEEP_S } else { 1.0 - t / SWEEP_S };
+                let f = 20.0 * 1000f64.powf(up);
                 let v = amp * self.phase.sin();
                 self.phase = (self.phase + TWO_PI * f / sr) % TWO_PI;
                 v
@@ -293,6 +295,16 @@ mod tests {
         for _ in 0..(48000 * 9 + 38400) { s.next(); }
         let hi = count(4800, &mut s);
         assert!(lo < 20 && hi > 1000, "lo {lo} hi {hi}");
+    }
+
+    #[test]
+    fn sweepdown_falls() {
+        let mut s = SpitterSynth::new(SpitterParams { pattern: "sweepdown".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
+        let mut count = |n: usize, s: &mut SpitterSynth| { let mut z = 0; let mut last = 0.0; for _ in 0..n { let (l, _) = s.next(); if (l >= 0.0) != (last >= 0.0) { z += 1; } last = l; } z };
+        let hi = count(4800, &mut s);
+        for _ in 0..(48000 * 9 + 38400) { s.next(); }
+        let lo = count(4800, &mut s);
+        assert!(hi > 1000 && lo < 20, "hi {hi} lo {lo}");
     }
 
     #[test]

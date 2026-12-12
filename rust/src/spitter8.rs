@@ -15,7 +15,7 @@ pub const CHANNELS: usize = 2 * PAIRS;
 /// One pair's front-panel settings, as the panel and the TAP's API send them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pair8 {
-    /// sweep | tone | pink | white | brown | walk1s | prbs | minmax
+    /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax
     pub pattern: String,
     /// dBFS; None = OFF
     pub level_db: Option<f64>,
