@@ -40,6 +40,8 @@ type Quality = (typeof QUALITIES)[number][0];
 const pairsFor = (n: number): number => Math.max(1, Math.ceil(n / 2));
 /** Gives the flow id of the n-channel flow. Why: the meters and the transmitters find the flow by it. */
 const flowId = (n: number): string => `wbs-flow-bit-spitter-${n}`;
+/** What the panel asks of /api/aes67: the keys that takeTxs reads, of the SET's transmitters only. Why: the whole answer is about 330 kB (XTM#42). */
+const TX_PICK = { fields: 'running,quality,multicast_ip,impairments,error', flow: SPITTER_SIZES.map(flowId).join(',') };
 /** Gives the name of pair i of an n-channel flow ("AES 3/4"). Why: the module's foot and the API card. */
 const pairName = (n: number, i: number): string => (n === 1 ? 'AES 1 A' : `AES ${2 * i + 1}/${2 * i + 2}`);
 /** Gives a pair module's model no.: the output that it makes, ABS-12, ABS-34 … (the SET is the ABS-16: it does 16 channels; user 2026-12-06). Why: the module face lettering. */
@@ -264,7 +266,7 @@ export class BitSpitterSetPanel {
 
   /** Reads all flows and transmitters, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
-    const [all, tx] = await Promise.all([this.call('/api/bitspitters'), this.call('/api/aes67')]);
+    const [all, tx] = await Promise.all([this.call('/api/bitspitters'), this.call(`/api/aes67?fields=${TX_PICK.fields}&flow=${TX_PICK.flow}`)]);
     const list: any[] = Array.isArray(all?.spitters) ? all.spitters : [];
     for (const s of list) this.takeFlow(s);
     if (all) this.refused = list.find((s) => s && 'refused' in s)?.refused ?? null;
@@ -280,7 +282,7 @@ export class BitSpitterSetPanel {
 
   /** Sends a change of a transmitter and keeps the reply (`key`: the selector of the key that sent it). Why: TX and NETWORK. */
   private async postTx(body: unknown, key?: string): Promise<void> {
-    this.takeTxs(await this.call('/api/aes67', body, key));
+    this.takeTxs(await this.call('/api/aes67', { ...(body as object), ...TX_PICK }, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 

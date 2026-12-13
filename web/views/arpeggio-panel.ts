@@ -31,6 +31,8 @@ import { keyRefused, paintRefused, refusedOf } from '../../../src/views/xtm/lib/
 const TAP = tapBase();
 /** The id of the arpeggio's flow and transmitter. Why: TX and the meters find it. */
 const TX_ID = 'wbs-flow-bit-spitter-arp';
+/** What the panel asks of /api/aes67: the running key of its one transmitter. Why: the whole answer is about 330 kB (XTM#42). */
+const TX_PICK = { fields: 'running', flow: TX_ID };
 /** The steps of the song (4 bars of sixteenths). Why: the same as the Tap's STEPS. */
 const STEPS = 64;
 /** The pitches of a roll (4 octaves). Why: the same as the Tap's range. */
@@ -239,7 +241,7 @@ export class ArpeggioPanel {
 
   /** Reads the song and the transmitter, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
-    const [s, tx] = await Promise.all([this.call('/api/arpeggio'), this.call('/api/aes67')]);
+    const [s, tx] = await Promise.all([this.call('/api/arpeggio'), this.call(`/api/aes67?fields=${TX_PICK.fields}&flow=${TX_PICK.flow}`)]);
     this.take(s);
     this.takeTx(tx);
     this.paint();
@@ -283,7 +285,7 @@ export class ArpeggioPanel {
         const on = !this.tx;
         // Silence on the network helps nobody: TX also plays the song.
         if (on && !s.active) void this.post({ active: true }, '[data-arp="play"]');
-        void this.call('/api/aes67', { flow_id: TX_ID, enabled: on }, '[data-arp="tx"]').then((x) => { this.takeTx(x); this.paint(); });
+        void this.call('/api/aes67', { flow_id: TX_ID, enabled: on, ...TX_PICK }, '[data-arp="tx"]').then((x) => { this.takeTx(x); this.paint(); });
         return;
       }
       case 'slower': return void this.post({ bpm: Math.max(40, s.bpm - 4) });
