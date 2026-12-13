@@ -1,7 +1,9 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * Built-in signal generator source for testing and calibration
- * ('sine1k', 'sine400', 'pink', 'sweep').
+ * The built-in Test Generator source for tests and calibration ('sine1k', 'sine400', 'pink', 'sweep').
+ *
+ * Why a separate file: the Test Generator is one source of the host's engine, apart from the POD-33 and the Bit
+ * Spitter. Used by: index.ts (`testGen`), the XTM's audio engine.
  */
 
 import type { GeneratorEngine } from '../host';
@@ -11,8 +13,14 @@ import { startSweep } from '../dsp/sweep';
 import { hooks } from '../host';
 import { whenRunning } from './when-running';
 
+/** Is true for a calibration tone (its level follows the tone calibration). Why: the start and `setToneCalibration`. */
 const isCalTone = (type: string): boolean => type === 'sine1k' || type === 'sine400';
 
+/**
+ * Starts the Test Generator with `type`. It replaces the engine's source.
+ *
+ * Why: the host's test source. Before the first click, the start waits until the AudioContext runs (when-running.ts).
+ */
 export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): void {
   hooks.resumeAudio(engine.ctx);
   if (whenRunning(engine, 'test', () => startTestGenerator(engine, type))) return;
@@ -39,7 +47,9 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
 }
 
 /**
- * Set 1 kHz Test Tone Calibration Level (-24, -20, -18, -14, -12, -6, 0 dBFS)
+ * Sets the calibration level of the test tone (−24, −20, −18, −14, −12, −6, 0 dBFS), with a 50 ms ramp.
+ *
+ * Why: the host's tone calibration setting changes the level of a tone that plays.
  */
 export function setToneCalibration(engine: GeneratorEngine, calDb: number): void {
   engine.toneCalDb = calDb;

@@ -1,41 +1,56 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * ABS-1 Bit Spitter arpeggio: an 8-channel song on its own flow (wbs-flow-bit-spitter-arp)
- * and AES67 transmitter (.22). Ten modules (user, 2026-12-07: "one instrument selector and piano
- * roll per channel"): a module per channel — its voice, its LEVEL, and its own roll 4 octaves wide
- * and 4 bars (64 sixteenths) long, the keyboard across the top and the notes falling from it
- * (user: "flip this vertically so the notes fall from the piano"), a key lighting as its note
- * plays; its voice (tone or drum, LEVEL, a drum's TUNE / DECAY) behind its bottom screw — then the eight meters, then ARP (transport, tempo, note length, NEW / CLEAR). A click
- * on a roll adds a note of the chosen length, a click on a note takes it away. NEW writes a new
- * 8-channel song (bass, arpeggios, pad, melody, then a kit: kick, snare, closed and open hi-hat).
+ * The ABS-1 Bit Spitter arpeggio: an 8-channel song on its own flow (wbs-flow-bit-spitter-arp) and AES67 transmitter
+ * (.22).
  *
- * A track is a tone (sine, triangle, saw, square, pluck) or a drum (kick, snare, closed hat,
- * open hat; a closed hat chokes the open one). A drum's notes are hits: its roll is one lane of
- * steps, and its module shows a TUNE and a DECAY under its LEVEL.
+ * Ten modules (user, 2026-12-07: "one instrument selector and piano roll per channel"):
+ * - One module for each channel: its own roll, 4 octaves wide and 4 bars (64 sixteenths) long. The keyboard is across
+ *   the top and the notes fall from it (user: "flip this vertically so the notes fall from the piano"). A key lights
+ *   while its note plays. The voice (tone or drum, LEVEL, a drum's TUNE / DECAY) is behind the bottom screw.
+ * - Then the eight meters, then ARP (transport, tempo, note length, NEW / CLEAR).
  *
- * The TAP plays it (Generators/rust/src/arpeggio.rs); this panel talks to the TAP at
- * /api/arpeggio and /api/aes67. With the TAP off it only says so.
+ * A click on a roll adds a note of the selected length; a click on a note removes it. NEW writes a new 8-channel song
+ * (bass, arpeggios, pad, melody, then a kit: kick, snare, closed and open hi-hat).
+ *
+ * A track is a tone (sine, triangle, saw, square, pluck) or a drum (kick, snare, closed hat, open hat; a closed hat
+ * stops the open one). A drum's notes are hits: its roll is one lane of steps, and its module shows a TUNE and a DECAY
+ * below its LEVEL.
+ *
+ * The Tap plays it (Generators/rust/src/arpeggio.rs). This panel talks to the Tap at /api/arpeggio and /api/aes67.
+ * With the Tap off, it only says so.
+ *
+ * Why a separate file: the arpeggio face is one job. Used by: views/generators-view.ts (the ARPEGGIO tab).
  */
 
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 
+/** The Tap's address. Why: the panel talks to the Tap. */
 const TAP = 'http://localhost:8467';
+/** The id of the arpeggio's flow and transmitter. Why: TX and the meters find it. */
 const TX_ID = 'wbs-flow-bit-spitter-arp';
+/** The steps of the song (4 bars of sixteenths). Why: the same as the Tap's STEPS. */
 const STEPS = 64;
+/** The pitches of a roll (4 octaves). Why: the same as the Tap's range. */
 const PITCHES = 48;
-/** The roll's canvas: a column per pitch, a row per sixteenth, the keyboard on top. */
+/** The roll's canvas: one column for each pitch (COL_W px), one row for each sixteenth (ROW_H px), the keyboard on top (KEYS_H px). Why: the size of the drawing. */
 const COL_W = 4;
+/** See COL_W. */
 const ROW_H = 5;
+/** See COL_W. */
 const KEYS_H = 26;
-/** A colour per track: the same in the strip, the roll and the ghosts. */
+/** One colour for each track: the same in the strip, the roll and the ghosts. Why: the user sees which track is which. */
 const HUES = [0, 30, 55, 140, 180, 215, 265, 310];
+/** The note lengths (steps, label). Why: the length of a new note. */
 const LENS: [number, string][] = [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1 bar']];
+/** The LEVEL keys (dBFS; null = OFF). Why: each track's level. */
 const LEVELS: [number | null, string][] = [[0, '0'], [-6, '-6'], [-12, '-12'], [-20, '-20'], [null, 'OFF']];
+/** The note names. Why: the title of a key or note. */
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+/** The tracks (channels) of the song. Why: the same as the Tap's TRACKS. */
 const TRACKS = 8;
 
-/** The voices a track can be: the TAP's wave name, the words on its scribble strip, its icon (24 x 10). */
+/** The tone voices of a track: the Tap's wave name, the words on its scribble strip, its icon (24 x 10). Why: the voice keys. */
 const TONES: [string, string, string][] = [
   ['sine', 'Sine', 'M0 5Q3-1 6 5T12 5T18 5T24 5'],
   ['triangle', 'Triangle', 'M0 5L3 1L9 9L15 1L21 9L24 5'],
@@ -43,28 +58,34 @@ const TONES: [string, string, string][] = [
   ['square', 'Square', 'M0 9V1H6V9H12V1H18V9H24'],
   ['pluck', 'Pluck', 'M0 5L2 0L4 10L6 1L8 9L10 2.5L12 7.5L14 4L16 6L18 4.8L24 5'],
 ];
+/** The drum voices of a track, as TONES. Why: the voice keys. */
 const DRUMS: [string, string, string][] = [
   ['kick', 'Kick', 'M0 5Q3-4 7 5Q11 14 15 5Q18 0 21 5L24 5'],
   ['snare', 'Snare', 'M0 5L1 1L2 9L3 2L4 8L5 1L6 9L7 3L8 7L9 2L10 8L11 4L12 6L13 3.5L14 6.5L15 4.5L16 5.5L24 5'],
   ['hat_closed', 'Closed hat', 'M0 5L1 1L2 9L3 3L4 7L5 4.5L6 5.5L7 5L24 5'],
   ['hat_open', 'Open hat', 'M0 5L1 1L2 9L3 2L4 8L5 2L6 8L7 3L8 7L9 3L10 7L11 3.5L12 6.5L13 3.5L14 6.5L15 4L16 6L17 4L18 6L19 4.5L20 5.5L22 5L24 5'],
 ];
+/** Is true for a drum voice. Why: a drum's roll and module are different. */
 const isDrum = (w: string) => DRUMS.some(([k]) => k === w);
-/** A drum's TUNE and DECAY keys: [value, cap]. Hats tune in kHz (the high-pass). */
+/** A drum's TUNE and DECAY keys: [value, cap]. Hats tune in kHz (the high-pass). Why: the drum rows of a module. */
 const DRUM_KEYS: Record<string, { tune: [number, string][]; decay: [number, string][] }> = {
   kick: { tune: [[40, '40'], [50, '50'], [60, '60'], [80, '80']], decay: [[150, '150'], [300, '300'], [500, '500'], [800, '800']] },
   snare: { tune: [[140, '140'], [180, '180'], [240, '240'], [320, '320']], decay: [[100, '100'], [180, '180'], [280, '280'], [400, '400']] },
   hat_closed: { tune: [[6000, '6k'], [8000, '8k'], [10000, '10k'], [12000, '12k']], decay: [[30, '30'], [60, '60'], [100, '100'], [160, '160']] },
   hat_open: { tune: [[6000, '6k'], [8000, '8k'], [10000, '10k'], [12000, '12k']], decay: [[250, '250'], [450, '450'], [700, '700'], [1000, '1000']] },
 };
+/** The keys in one row of a module. Why: the rows of TUNE and DECAY. */
 const ROW_KEYS = 4;
 
+/** One track, as /api/arpeggio gives it. Why: the type of the reply. */
 interface Track { name: string; wave: string; level_db: number | null; tune_hz?: number; decay_ms?: number; notes: [number, number, number, number][] }
+/** The song, as /api/arpeggio gives it. Why: the type of the reply. */
 interface Song { active: boolean; running: boolean; bpm: number; base_midi: number; seed: number; step: number; tracks: Track[]; waves: string[] }
 
-/** The host draws a flow's 8-channel meters into `host`; the returned function redraws them. */
+/** The host draws a flow's 8-channel meters into `host`; the function that it gives draws them again. Why: the arpeggio's meter module. */
 export type MeterRackFactory = (host: HTMLElement, flowId: string) => () => void;
 
+/** The arpeggio modules: HTML, clicks, polls, paint, rolls and API card. Why: generators-view.ts puts them in the ARPEGGIO tab. */
 export class ArpeggioPanel {
   /** The XTM's AMS-8 style meters (micro POD-22 rack), when the host offers them. */
   meters?: MeterRackFactory;
@@ -76,12 +97,13 @@ export class ArpeggioPanel {
   private sel = 0;
   private len = 2;
   private stops: Array<() => void> = [];
-  /** The playhead: the TAP's step at a moment, then counted on here. */
+  /** The playhead: the Tap's step at a time, then counted here. */
   private head = { step: 0, at: 0 };
 
+  /** Gives the HTML of the ten modules. Why: generators-view.ts puts it in the tab. */
   html(): string {
     const top = (right = '') => `<div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${right}</span></div>`;
-    // the label is the key (no icons on the caps): short names, the full one as its title
+    // The label is the key (no icons on the caps): short names, the full name as its title.
     const CAP: Record<string, string> = { sine: 'SIN', triangle: 'TRI', saw: 'SAW', square: 'SQR', pluck: 'PLK', kick: 'KICK', snare: 'SNR', hat_closed: 'CH', hat_open: 'OH' };
     const keys = (list: [string, string, string][]) => list.map(([w, l]) =>
       `<button type="button" class="wbs-key rc-arp-voice" data-arp-wave="${w}" title="${l}">${CAP[w]}</button>`).join('');
@@ -103,7 +125,7 @@ export class ArpeggioPanel {
         </section>`;
     return `
       <div class="rc-arp-panel wbs-bay">
-        <!-- Only modules (XTM docs/MODULE-CONTRACT.md): a module per channel (voice, level, its roll), the meters, ARP -->
+        <!-- Only modules (XTM docs/MODULE-CONTRACT.md): one module for each channel (voice, level, its roll), the meters, ARP. -->
         ${Array.from({ length: TRACKS }, (_, i) => channel(i)).join('')}
         <section class="wbs-mod rc-arp-tracks-mod">
           ${top()}<div class="wbs-mod-does">TRACKS</div>
@@ -122,6 +144,7 @@ export class ArpeggioPanel {
       </div>`;
   }
 
+  /** Connects the clicks on keys and rolls, the meters, and the poll and draw loops while on screen. Why: `build` of the view. */
   bind(root: HTMLElement): void {
     if (this.boundTo === root) return;
     this.boundTo = root;
@@ -142,7 +165,7 @@ export class ArpeggioPanel {
         this.sel = tk;
         const tr = this.song.tracks[tk];
         if (!tr) return;
-        // A drum: the lane is the track, a hit has no pitch
+        // A drum: the lane is the track; a hit has no pitch.
         if (isDrum(tr.wave)) {
           const i = tr.notes.findIndex((n) => n[0] === step);
           if (i >= 0) tr.notes.splice(i, 1); else tr.notes.push([step, 1, 0, 0.8]);
@@ -152,18 +175,18 @@ export class ArpeggioPanel {
         }
         const pitch = Math.floor(x / COL_W);
         if (pitch < 0 || pitch >= PITCHES) return;
-        // Draw it now; the TAP's answer puts it right
+        // Draw it now; the Tap's answer corrects it.
         const i = tr.notes.findIndex((n) => n[2] === pitch && (step - n[0] + STEPS) % STEPS < n[1]);
         if (i >= 0) tr.notes.splice(i, 1); else tr.notes.push([step, this.len, pitch, 0.8]);
         this.drawRoll(cv);
         void this.post({ toggle: { track: tk, step, pitch, len: this.len } });
       }
     });
-    // The eight meters in their own module (micro POD-22 pairs)
+    // The eight meters in their own module (micro POD-22 pairs).
     const mh = panel.querySelector<HTMLElement>('.rc-arp-tracks');
     if (mh && this.meters) this.drawMeters = this.meters(mh, TX_ID);
     else panel.querySelectorAll('.rc-arp-vu').forEach((v) => v.remove());
-    // lazy: polled and drawn only while on screen
+    // Lazy: polled and drawn only while on screen.
     this.stops.forEach((stop) => stop());
     this.stops = [
       shownEvery(panel, 1000, () => void this.refresh()),
@@ -174,6 +197,7 @@ export class ArpeggioPanel {
     ];
   }
 
+  /** Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers. Why: all Tap calls. */
   private async call(path: string, body?: unknown): Promise<any> {
     try {
       const r = await fetch(`${TAP}${path}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -186,17 +210,20 @@ export class ArpeggioPanel {
     }
   }
 
+  /** Keeps the song from a Tap reply and sets the playhead. Why: the poll and each POST. */
   private take(d: any): void {
     if (!d || !Array.isArray(d.tracks)) return;
     this.song = d as Song;
     this.head = { step: d.step ?? 0, at: performance.now() };
   }
 
+  /** Keeps the transmitter's state from a /api/aes67 reply. Why: the TX key. */
   private takeTx(d: any): void {
     const t = (d?.transmitters ?? []).find((x: any) => x.flow_id === TX_ID);
     if (t) this.tx = !!t.running;
   }
 
+  /** Reads the song and the transmitter, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
     const [s, tx] = await Promise.all([this.call('/api/arpeggio'), this.call('/api/aes67')]);
     this.take(s);
@@ -204,6 +231,7 @@ export class ArpeggioPanel {
     this.paint();
   }
 
+  /** Sends a change of the song and keeps the reply. Why: each key and roll click. */
   private async post(body: unknown): Promise<void> {
     const d = await this.call('/api/arpeggio', body);
     if (d?.error) { this.status(d.error); return; }
@@ -211,14 +239,16 @@ export class ArpeggioPanel {
     this.paint();
   }
 
+  /** Shows a message on the panel. Why: the Tap is off or an error. */
   private status(msg: string): void {
     const el = this.boundTo?.querySelector<HTMLElement>('#arpStatus');
     if (el) el.textContent = msg;
   }
 
+  /** Applies a key: voice, level, TUNE / DECAY, transport, tempo, length, NEW / CLEAR, TX. Why: each click on a key. */
   private button(b: HTMLButtonElement): void {
     const d = b.dataset, s = this.song;
-    // behind the bottom screw (user, 2026-12-07: "this should all be behind the bottom screw"): the channel's voice
+    // Behind the bottom screw (user, 2026-12-07: "this should all be behind the bottom screw"): the channel's voice.
     if (d.arpScrew !== undefined) {
       const m = b.closest<HTMLElement>('.rc-arp-ch-mod')!;
       const open = m.classList.toggle('rc-arp-open');
@@ -237,7 +267,7 @@ export class ArpeggioPanel {
       case 'play': return void this.post({ active: !s.active });
       case 'tx': {
         const on = !this.tx;
-        // Transmitting silence helps nobody: TRANSMIT plays the song too
+        // Silence on the network helps nobody: TX also plays the song.
         if (on && !s.active) void this.post({ active: true });
         void this.call('/api/aes67', { flow_id: TX_ID, enabled: on }).then((x) => { this.takeTx(x); this.paint(); });
         return;
@@ -249,7 +279,7 @@ export class ArpeggioPanel {
     }
   }
 
-  /** What an arpeggio control is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  /** Gives the Tap API call of an arpeggio control, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
   apiOf(el: Element): ApiTarget | null {
     const h = el as HTMLElement;
     if ((h.tagName !== 'BUTTON' && !h.matches('canvas.rc-arp-roll')) || !this.boundTo?.contains(h) || !h.closest('.rc-arp-panel')) return null;
@@ -296,11 +326,12 @@ export class ArpeggioPanel {
     return null;
   }
 
-  /** A tracks list changing only the selected track. */
+  /** Gives a tracks list that changes only the selected track. Why: a POST changes one track. */
   private only(change: Partial<Track>): (Partial<Track> | null)[] {
     return Array.from({ length: TRACKS }, (_, i) => (i === this.sel ? change : null));
   }
 
+  /** Lights the keys and the strips of each module and ARP from the song. Why: each reply and click. */
   paint(): void {
     const root = this.boundTo, panel = root?.querySelector<HTMLElement>('.rc-arp-panel');
     if (!panel) return;
@@ -322,7 +353,7 @@ export class ArpeggioPanel {
     set('[data-arp="tx"]', this.tx, 'TRANSMIT');
     panel.querySelector('#arpBpm')!.textContent = `${Math.round(s.bpm)} BPM`;
     panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((b) => b.classList.toggle('active', +b.dataset.arpLen! === this.len));
-    // Each channel module: its name, voice, level, a drum's TUNE and DECAY (a tone has none: the rows go)
+    // Each channel module: its name, voice, level, a drum's TUNE and DECAY (a tone has none: the rows are removed).
     panel.querySelectorAll<HTMLElement>('.rc-arp-ch-mod').forEach((ctl) => {
       const i = +ctl.dataset.arpTrk!, tr = s.tracks[i];
       if (!tr) return;
@@ -350,12 +381,12 @@ export class ArpeggioPanel {
     this.draw();
   }
 
-  /** Every channel's roll. */
+  /** Draws the roll of each channel. Why: the frame loop. */
   private draw(): void {
     this.boundTo?.querySelectorAll<HTMLCanvasElement>('canvas.rc-arp-roll').forEach((cv) => this.drawRoll(cv));
   }
 
-  /** The playhead's step now (fractional), or null while stopped. */
+  /** Gives the playhead's step now (fractional), or null while stopped. Why: the rolls' playhead and lit keys. */
   private pos(): number | null {
     const s = this.song;
     if (!s?.running) return null;
@@ -363,8 +394,9 @@ export class ArpeggioPanel {
     return (this.head.step + (performance.now() - this.head.at) / 1000 / spb) % STEPS;
   }
 
-  /** A channel's roll: the keyboard across the top (a key lit while its note plays), the notes falling from it, a
-   *  line every beat and bar, the playhead running down. A drum's roll is one lane: a hit a step. */
+  /** Draws a channel's roll: the keyboard across the top (a key lit while its note plays), the notes that fall from
+   *  it, a line at each beat and bar, the playhead that moves down. A drum's roll is one lane: one hit on a step.
+   *  Why: the piano roll of each channel. */
   private drawRoll(cv: HTMLCanvasElement): void {
     const s = this.song, t = +cv.dataset.arpRoll!, tr = s?.tracks[t];
     if (!s || !tr) return;
@@ -378,7 +410,7 @@ export class ArpeggioPanel {
     const sounding = new Set<number>();
     for (const [st, len, p] of tr.notes) if (now >= 0 && (now - st + STEPS) % STEPS < (drum ? 1 : len)) sounding.add(drum ? 0 : p);
     g.clearRect(0, 0, W, H);
-    // the columns: a black key's darker
+    // The columns: the column of a black key is darker.
     if (!drum) {
       for (let p = 0; p < PITCHES; p++) {
         const black = NAMES[(s.base_midi + p) % 12].includes('#');
@@ -392,24 +424,24 @@ export class ArpeggioPanel {
       g.fillStyle = ink;
       g.fillRect(0, KEYS_H, W, H - KEYS_H);
     }
-    // beat and bar lines across
+    // The beat and bar lines across.
     for (let st = 0; st <= STEPS; st++) {
       g.globalAlpha = st % 16 === 0 ? 0.6 : st % 4 === 0 ? 0.25 : 0.07;
       g.fillStyle = ink;
       g.fillRect(0, KEYS_H + st * ROW_H, W, st % 16 === 0 ? 1.5 : 0.6);
     }
-    // the notes
+    // The notes.
     g.fillStyle = `hsl(${hue} 85% 58%)`;
     for (const [st, len, p, vel] of tr.notes) {
       g.globalAlpha = (muted ? 0.4 : 1) * (drum ? 0.45 + 0.55 * (vel ?? 0.8) : 1);
       const x = drum ? 3 : p * COL_W + 0.5, w = drum ? W - 6 : COL_W - 1;
       const first = drum ? 1 : Math.min(len, STEPS - st);
       g.fillRect(x, KEYS_H + st * ROW_H + 0.5, w, first * ROW_H - 1);
-      // a note past the 4th bar wraps to the top
+      // A note after the 4th bar continues at the top.
       if (!drum && len > first) g.fillRect(x, KEYS_H + 0.5, w, (len - first) * ROW_H - 1);
     }
     g.globalAlpha = 1;
-    // the keyboard on top: white keys, the black ones shorter; a key lights while its note plays
+    // The keyboard on top: white keys, the black keys shorter; a key lights while its note plays.
     if (drum) {
       g.fillStyle = sounding.size ? `hsl(${hue} 90% 62%)` : `hsl(${hue} 60% 30%)`;
       g.fillRect(1, 1, W - 2, KEYS_H - 3);
@@ -429,7 +461,7 @@ export class ArpeggioPanel {
         g.fillRect(p * COL_W, 0, COL_W, KEYS_H * 0.6);
       }
     }
-    // the playhead (glows while the song plays)
+    // The playhead (it glows while the song plays).
     if (pos !== null) {
       g.fillStyle = '#22c55e';
       g.shadowColor = 'rgba(34, 197, 94, 0.8)';

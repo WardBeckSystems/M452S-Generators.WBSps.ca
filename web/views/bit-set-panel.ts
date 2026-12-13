@@ -1,33 +1,38 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * ABS-1 Audio Bit Spitter, laid out like the POD-33 panel: a title bar with the power
- * button, then every control as a row of buttons.
+ * The ABS-1 Audio Bit Spitter and its ABS-2 XTM extras: two modules. The ABS-1's name is its power key.
  *
  * The ABS-1's own controls (abs1v103.asm PROCESS):
- *   AUDIO LEVEL OFF / -20 / -12 / 0 dBFS; SAMPLE RATE 48K / 44.1K / 32K / EXT;
- *   TONE 1KHz / 400Hz; CHB CYCLE / INVERT / OFF; INVALID sets the validity bit.
- *   CYCLE and INVERT clear B OFF; B OFF clears CYCLE and INVERT.
- *   EXT locks to an AES reference (here: POD-33 when it is running at 48 kHz).
- * Then the XTM extras the real unit does not have: test pattern, channel status
- * (professional / consumer) and audio / non-audio data.
+ * - AUDIO LEVEL OFF / −20 / −12 / 0 dBFS; SAMPLE RATE 48K / 44.1K / 32K / EXT; TONE 1KHz / 400Hz;
+ *   CHB CYCLE / INVERT / OFF; INVALID sets the validity bit.
+ * - CYCLE and INVERT clear B OFF; B OFF clears CYCLE and INVERT.
+ * - EXT locks to an AES reference (here: the POD-33 when it runs at 48 kHz).
  *
- * Settings can be made with the unit off; they apply when it is switched on.
+ * The ABS-2 has the XTM extras that the real unit does not have: SOURCE (a ring), LINE FAULT (a ring), CHANNEL STATUS
+ * (professional / consumer) and DATA (audio / non-audio).
+ *
+ * The user can set the controls while the unit is off; they apply when it goes on.
+ *
+ * Why a separate file: the ABS-1 / ABS-2 face is one job. Used by: views/generators-view.ts, index.ts.
  */
 
 import type { GeneratorRouter } from '../host';
-import { setSpitterFile, type BitBuddyConfig } from '../sources/pod33-generator';
+import { setSpitterFile } from '../sources/bitbuddy-generator';
+import type { BitBuddyConfig } from '../sources/generator-configs';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
-import { FAULTS, SOURCES } from './bit-spitter-set-panel';
+import { FAULTS, SOURCES } from './spitter-options';
 
-/** Longest file kept (seconds at 48 kHz). */
+/** The longest file kept (seconds at 48 kHz). Why: a limit on the memory and on the upload to the Tap. */
 const MAX_FILE_S = 120;
 
+/** One key of a group: [value, label, title?, screen rows?]. Why: a short name. */
 type Opt = StepOpt;
+/** A group of keys on the face: its title, its data attribute and its keys. Why: PANEL and EXTRAS. */
 interface Group { title: string; attr: string; opts: readonly Opt[] }
 
-/** The ABS-1 front panel, left to right. */
+/** The ABS-1 front panel, left to right. Why: the groups of the ABS-1 module. */
 const PANEL: Group[] = [
   { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
   { title: 'TONE', attr: 'bs-tone', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
@@ -35,7 +40,7 @@ const PANEL: Group[] = [
   { title: 'CHANNEL B', attr: 'bs-chb', opts: [['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
   { title: 'VALIDITY', attr: 'bs-valid', opts: [['valid', 'Valid'], ['invalid', 'Invalid', 'Sets the validity bit on the AES stream']] },
 ];
-/** XTM extras: not on the real unit. */
+/** The XTM extras: not on the real unit. Why: the groups of the ABS-2 module. */
 const EXTRAS: Group[] = [
   { title: 'SOURCE', attr: 'abb-pat', opts: [...SOURCES, ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)', ['WAV/MP3', 'FILE']]] },
   { title: 'LINE FAULT', attr: 'bs-fault', opts: FAULTS },
@@ -43,7 +48,7 @@ const EXTRAS: Group[] = [
   { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio']] },
 ];
 
-/** Which keys light for the settings `b`, per group attribute (paint and the API card share it). */
+/** Gives, for each group attribute, the keys that light for the settings `b`. Why: the paint and the API card share it. */
 const LIT: Record<string, (v: string, b: BitBuddyConfig) => boolean> = {
   'bs-lvl': (v, b) => (v === 'off' ? b.level === null : +v === b.level),
   'bs-tone': (v, b) => +v === b.tone,
@@ -55,33 +60,35 @@ const LIT: Record<string, (v: string, b: BitBuddyConfig) => boolean> = {
   'abb-pro': (v, b) => (v === 'pro') === b.proMode,
   'abb-data': (v, b) => v === b.audioData,
 };
-/** The /api/bitbuddy field each group sets. */
+/** The /api/bitbuddy field that each group sets. Why: the API card's read path. */
 const FIELD: Record<string, string> = {
   'bs-lvl': 'level_db', 'bs-tone': 'tone_hz', 'bs-rate': 'sample_rate, ext', 'bs-chb': 'ch_b', 'bs-valid': 'validity',
   'abb-pat': 'pattern', 'bs-fault': 'fault', 'abb-pro': 'pro_mode', 'abb-data': 'audio_data',
 };
-/** The Audio Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). */
+/** Gives the Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). Why: the API card shows it. */
 const payload = (b: BitBuddyConfig, extLocked: boolean) => ({
   active: true, pattern: b.pattern, pro_mode: b.proMode, audio_data: b.audioData === 'audio', sample_rate: b.sampleRate,
   level_db: b.level, tone_hz: b.tone, ext: b.ext, ch_b: b.bOff ? 'off' : b.invert ? (b.cycle ? 'cycle_invert' : 'invert') : b.cycle ? 'cycle' : 'on',
   validity: b.invalid, fault: b.fault ?? 'clean', ext_locked: extLocked,
 });
 
-/** A group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). */
+/** Gives the HTML of a group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). Why: each group of the faces. */
 const groupHtml = (g: Group) => strip(g.title, g.opts
   .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''));
-/** The group titled `title` of `list`, as a quadrant entry. */
+/** Gives the group with the title `title` of `list`, as a quadrant entry. Why: the quadrants of each module. */
 const q = (list: Group[], title: string): QuadGroup => ({ html: groupHtml(list.find((x) => x.title === title)!) });
-/** SOURCE and LINE FAULT as rings: a red screen, BACK and NEXT (dot-step.ts). */
+/** The groups shown as rings: a red screen, BACK and NEXT (dot-step.ts). Why: SOURCE and LINE FAULT have long lists. */
 const STEPS = ['abb-pat', 'bs-fault'];
+/** Gives a ring group of EXTRAS as a quadrant entry. Why: SOURCE and LINE FAULT. */
 const ring = (title: string): QuadGroup => { const g = EXTRAS.find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr) }; };
 
+/** The ABS-1 and ABS-2 modules: their HTML, clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSetPanel {
   private boundTo?: HTMLElement;
   private hasFile = false;
   private loading = '';
 
-  /** Decode a WAV / MP3 at 48 kHz (the decoder resamples), keep it and play it. */
+  /** Decodes a WAV / MP3 at 48 kHz (the decoder resamples), keeps it and plays it. Why: the ABS-2 SOURCE file. */
   private async loadFile(f: File, root: HTMLElement): Promise<void> {
     this.loading = `loading ${f.name}…`;
     this.paint(root);
@@ -102,12 +109,14 @@ export class BitSetPanel {
     this.paint(root);
   }
 
+  /** Makes the panel on the router. Why: the router owns the ABS-1 state. */
   constructor(private router: GeneratorRouter) {}
 
+  /** Gives the HTML of the ABS-1 and ABS-2 modules and the file input. Why: generators-view.ts puts it in the bay. */
   html(): string {
     return `
       <div class="rc-bs-panel wbs-contents">
-        <!-- Only modules: the ABS-1 (its name is the power key), then the ABS-2: the XTM extras the real unit lacks (the fault generator) -->
+        <!-- Only modules: the ABS-1 (its name is the power key), then the ABS-2: the XTM extras that the real unit does not have (the fault generator). -->
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BIT SPITTER</div>
           ${spitterMeter('wbs-flow-bit-spitter', [0, 1])}
@@ -122,6 +131,7 @@ export class BitSetPanel {
       </div>`;
   }
 
+  /** Connects the clicks and the file input under `root` (one time for each root). Why: `build` of the view. */
   bind(root: HTMLElement): void {
     if (this.boundTo === root) return;
     this.boundTo = root;
@@ -136,13 +146,14 @@ export class BitSetPanel {
         && stepScreenClick(e, (grp) => EXTRAS.find((x) => x.attr === grp.dataset.step)?.opts, (grp, v) => ({ [grp.dataset.step!]: v }))) return;
       const t = (e.target as Element).closest('button');
       if (!t || !t.closest('.rc-bs-panel')) return;
-      // The file source: pick a file when none is loaded, or to change it
+      // The file source: pick a file when none is loaded, or to change it.
       if (t.dataset.abbPat === 'file' && (!this.hasFile || this.router.bitBuddyConfig.pattern === 'file')) return input?.click();
       this.press(t);
       this.paint(root);
     });
   }
 
+  /** Applies a key: the power, or a change of the settings. Why: each click. */
   private press(t: HTMLElement): void {
     const c = this.change(t);
     if (!c) return;
@@ -150,7 +161,7 @@ export class BitSetPanel {
     this.router.setBitBuddyConfig(c.patch);
   }
 
-  /** What a key does: the power key switches the unit, every other key changes the settings. */
+  /** Gives what a key does: the power key switches the unit; each other key changes the settings. Why: the click and the API card. */
   private change(t: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
     const r = this.router, b = r.bitBuddyConfig, d = t.dataset;
     const patch = (p: Partial<BitBuddyConfig>) => ({ patch: p });
@@ -171,7 +182,7 @@ export class BitSetPanel {
     return null;
   }
 
-  /** What an ABS-1 key is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  /** Gives the Tap API call of an ABS-1 / ABS-2 key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
   apiOf(el: Element): ApiTarget | null {
     const h = el as HTMLElement;
     if (h.tagName !== 'BUTTON' || !h.closest('.rc-bs-panel')) return null;
@@ -189,7 +200,7 @@ export class BitSetPanel {
     const value = g.opts.filter(([v]) => LIT[attr](v, b)).map(([, l]) => l).join(' + ') || '—';
     const range = g.opts.map(([, l]) => l).join(' | ');
     const read = `/api/bitbuddy → config.${FIELD[attr].split(',')[0]}`;
-    // the file source with no file (or the file already playing) asks for one: the page decodes it, the TAP loops it
+    // The file source with no file (or with the file that plays) asks for a file: the page decodes it, the Tap loops it.
     if (attr === 'abb-pat' && h.dataset.abbPat === 'file' && (!this.hasFile || b.pattern === 'file')) {
       return { module, does, control: g.title, value: b.fileName ?? value, range: 'a WAV or MP3, decoded here, sent as 16-bit stereo PCM', method: 'POST', path: '/api/bitbuddy/file',
         body: { name: '<file name>', rate: 48000, pcm_b64: '<16-bit stereo PCM, base64>' }, read };
@@ -197,7 +208,7 @@ export class BitSetPanel {
     const c = this.change(h);
     if (!c || !('patch' in c)) return null;
     const body = { ...payload({ ...b, ...c.patch }, r.extRefLocked), restart: true };
-    // off: the page keeps it; the body is what POST /api/bitbuddy sends when ABS-1 goes on (posting it switches it on)
+    // Off: the page keeps it. The body is what POST /api/bitbuddy sends when ABS-1 goes on (a POST switches it on).
     if (!on) {
       return { module, does, control: g.title, value, range, method: 'LOCAL',
         path: 'kept in the page while ABS-1 is off; ABS-1 on sends it: POST /api/bitbuddy', body, read };
@@ -205,13 +216,14 @@ export class BitSetPanel {
     return { module, does, control: g.title, value, range, method: 'POST', path: '/api/bitbuddy', body, read };
   }
 
+  /** Lights the keys, the rings and the power key from the router's settings. Why: each router change and click. */
   paint(root: HTMLElement): void {
     const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
     const mark = (attr: string, lit: (v: string) => boolean) =>
       root.querySelectorAll(`.rc-bs-panel [data-${attr}]`).forEach((el) => el.classList.toggle('active', lit(el.getAttribute(`data-${attr}`)!)));
     Object.entries(LIT).forEach(([attr, lit]) => mark(attr, (v) => lit(v, b)));
 
-    // the rings: the screen says the state, BACK and NEXT point either side of it
+    // The rings: the screen shows the state; BACK and NEXT point to each side of it.
     const cur: Record<string, string> = { 'abb-pat': b.pattern, 'bs-fault': b.fault ?? 'clean' };
     root.querySelectorAll<HTMLElement>('.rc-bs-panel .dm-step[data-step]').forEach((grp) => {
       const a = grp.dataset.step!, g = EXTRAS.find((x) => x.attr === a);
@@ -219,7 +231,7 @@ export class BitSetPanel {
     });
     const pwr = root.querySelector('#btnToggleBitSpitter');
     if (pwr) pwr.classList.toggle('active', on);
-    // One line: what is on the AES output (or why nothing is)
+    // One line: what is on the AES output (or why nothing is).
     const st = root.querySelector('#bsStatus');
     if (st) {
       const extLock = b.ext && r.extRefLocked;

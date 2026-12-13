@@ -1,43 +1,53 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! Eight-channel test signals, planar (one buffer per channel):
+//! Eight-channel test signals, planar (one buffer for each channel):
 //!
-//! - [`ChannelId`]: channel n (1-8) carries a sine at n x 100 Hz, all at -18 dBFS, so every
-//!   leg of an 8-channel path can be told apart by ear or on an analyser.
-//! - [`Diagonal`]: a 1 kHz tone on every channel, levels in equal dB steps from
-//!   `DIAGONAL_LOW_DBFS` (ch1) to `DIAGONAL_HIGH_DBFS` (ch8). Every `DIAGONAL_HOLD_S` it
-//!   flips to the mirror image (ch1 high ... ch8 low) through a short raised-cosine
-//!   crossfade, so four stereo meters side by side draw a diagonal up, then down.
+//! - [`ChannelId`]: channel n (1-8) has a sine at n × 100 Hz, all at −18 dBFS. Thus each leg of an 8-channel path is
+//!   different by ear or on an analyser.
+//! - [`Diagonal`]: a 1 kHz tone on each channel, at levels in equal dB steps from `DIAGONAL_LOW_DBFS` (ch1) to
+//!   `DIAGONAL_HIGH_DBFS` (ch8). Each `DIAGONAL_HOLD_S`, it changes to the mirror image (ch1 high … ch8 low) through a
+//!   short raised-cosine crossfade. Thus four stereo meters side by side draw a diagonal up, then down.
 //!
-//! Both are driven by an absolute sample index (set it from TAI with `set_position` and
-//! the flips land on even seconds). Every frequency is a whole number of Hz, so each sine
-//! repeats every `rate` samples: the phase comes from `index mod rate` and never drifts.
+//! An absolute sample index drives both. Set it from TAI with `set_position`, and the changes come on even seconds.
+//! Each frequency is a whole number of Hz, so each sine repeats each `rate` samples. The phase comes from
+//! `index mod rate` and does not drift.
+//!
+//! Why a separate file: the 8-channel signals are one job. Used by: the Tap's 8-channel generator flows.
 
 use std::f64::consts::PI;
 
+/// The channels of each signal. Why: both signals are 8 channels wide.
 pub const CHANNELS: usize = 8;
-/// Channel ID tone level (0 VU EBU).
+/// The level of the channel ID tones (0 VU EBU). Why: a known level on each channel.
 pub const ID_LEVEL_DBFS: f64 = -18.0;
-/// Channel ID spacing: channel n is n x this.
+/// The channel ID spacing: channel n is n × this. Why: each channel has its own frequency.
 pub const ID_STEP_HZ: f64 = 100.0;
+/// The diagonal's tone. Why: one frequency on all channels, so that only the level changes.
 pub const DIAGONAL_FREQ_HZ: f64 = 1000.0;
+/// The lowest step of the diagonal. Why: the bottom of the staircase.
 pub const DIAGONAL_LOW_DBFS: f64 = -38.0;
+/// The highest step of the diagonal. Why: the top of the staircase.
 pub const DIAGONAL_HIGH_DBFS: f64 = -3.0;
-/// Seconds each half (rising, falling) holds.
+/// The seconds that each half (rising, falling) holds. Why: the meters show each half for this time.
 pub const DIAGONAL_HOLD_S: f64 = 2.0;
-/// Crossfade at each flip, seconds.
+/// The crossfade at each change, in seconds. Why: a change with no crossfade gives a click.
 pub const DIAGONAL_FADE_S: f64 = 0.010;
 
+/// Changes dB to a linear amplitude. Why: the levels are set in dBFS.
 fn db_to_amp(db: f64) -> f64 {
     10f64.powf(db / 20.0)
 }
 
-/// sin(2 pi f n / rate), exact for any n when f is a whole number of Hz.
+/// Gives sin(2π f n / rate). It is exact for each n when f is a whole number of Hz.
+///
+/// Why: the phase comes from the sample index, so the sine does not drift over a long run.
 fn sine_at(freq: f64, index: u64, sample_rate: u64) -> f64 {
     let n = (index % sample_rate) as f64;
     (2.0 * PI * freq * n / sample_rate as f64).sin()
 }
 
-/// Channel ID: ch n at n x 100 Hz, -18 dBFS.
+/// The channel ID signal: ch n at n × 100 Hz, −18 dBFS.
+///
+/// Why: it identifies each leg of an 8-channel path.
 pub struct ChannelId {
     sample_rate: u64,
     index: u64,
@@ -45,21 +55,24 @@ pub struct ChannelId {
 }
 
 impl ChannelId {
+    /// Makes the signal at `sample_rate`. Why: the flow's rate.
     pub fn new(sample_rate: u32) -> Self {
         ChannelId { sample_rate: sample_rate.max(1) as u64, index: 0, amp: db_to_amp(ID_LEVEL_DBFS) }
     }
 
-    /// Frequency of channel `ch` (0-based).
+    /// Gives the frequency of channel `ch` (0-based). Why: the face and the tests show it.
     pub fn frequency(ch: usize) -> f64 {
         ID_STEP_HZ * (ch + 1) as f64
     }
 
-    /// Absolute sample index of the next sample.
+    /// Sets the absolute sample index of the next sample. Why: the Tap locks the signal to TAI.
     pub fn set_position(&mut self, index: u64) {
         self.index = index;
     }
 
-    /// Fills `out[ch]` for every channel given (normally `CHANNELS`); all the same length.
+    /// Fills `out[ch]` for each channel given (usually `CHANNELS`). All buffers have the same length.
+    ///
+    /// Why: the flow writes planar blocks.
     pub fn fill(&mut self, out: &mut [Vec<f64>]) {
         let frames = out.iter().map(|c| c.len()).min().unwrap_or(0);
         for (ch, buf) in out.iter_mut().enumerate() {
@@ -72,7 +85,9 @@ impl ChannelId {
     }
 }
 
-/// Level staircase that flips direction every `DIAGONAL_HOLD_S`.
+/// The diagonal: a level staircase that changes direction each `DIAGONAL_HOLD_S`.
+///
+/// Why: four stereo meters side by side show the level of each channel as one diagonal line.
 pub struct Diagonal {
     sample_rate: u64,
     index: u64,
@@ -83,6 +98,7 @@ pub struct Diagonal {
 }
 
 impl Diagonal {
+    /// Makes the signal at `sample_rate`. Why: the flow's rate.
     pub fn new(sample_rate: u32) -> Self {
         let sr = sample_rate.max(1) as u64;
         let mut rising = [0.0; CHANNELS];
@@ -98,28 +114,31 @@ impl Diagonal {
         }
     }
 
-    /// Phase A level of channel `ch` (0-based): equal dB steps, low to high.
+    /// Gives the phase A level of channel `ch` (0-based): equal dB steps, low to high. Why: the staircase.
     pub fn rising_level_dbfs(ch: usize) -> f64 {
         let step = (DIAGONAL_HIGH_DBFS - DIAGONAL_LOW_DBFS) / (CHANNELS - 1) as f64;
         DIAGONAL_LOW_DBFS + step * ch as f64
     }
 
-    /// Level of channel `ch` in the given phase (false = rising, true = falling).
+    /// Gives the level of channel `ch` in the given phase (false = rising, true = falling). Why: the tests and the face.
     pub fn level_dbfs(ch: usize, falling: bool) -> f64 {
         Self::rising_level_dbfs(if falling { CHANNELS - 1 - ch } else { ch })
     }
 
-    /// True while sample `index` is in the falling half (past any crossfade).
+    /// Is true while sample `index` is in the falling half (after the crossfade). Why: `gain` selects the phase from it.
     pub fn falling_at(&self, index: u64) -> bool {
         (index / self.hold) % 2 == 1
     }
 
+    /// Sets the absolute sample index of the next sample. Why: the Tap locks the signal to TAI.
     pub fn set_position(&mut self, index: u64) {
         self.index = index;
     }
 
-    /// Gain of channel `ch` at sample `index`: the new phase fades in over the first
-    /// `fade` samples after each flip.
+    /// Gives the gain of channel `ch` at sample `index`. The new phase fades in over the first `fade` samples after
+    /// each change.
+    ///
+    /// Why: a smooth change with no click.
     fn gain(&self, ch: usize, index: u64) -> f64 {
         let a = self.rising[ch];
         let b = self.rising[CHANNELS - 1 - ch];
@@ -134,6 +153,7 @@ impl Diagonal {
         from + (to - from) * x
     }
 
+    /// Fills `out[ch]` for each channel given (max. `CHANNELS`). Why: the flow writes planar blocks.
     pub fn fill(&mut self, out: &mut [Vec<f64>]) {
         let frames = out.iter().map(|c| c.len()).min().unwrap_or(0);
         for (ch, buf) in out.iter_mut().enumerate().take(CHANNELS) {

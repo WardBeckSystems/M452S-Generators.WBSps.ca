@@ -1,0 +1,80 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/**
+ * The panel of a POD-33 REF module: its knobs, their silk-screened positions, and the layout of the panel.
+ *
+ * Why a separate file: the REF panel's data is one job. generators-view.ts draws it and handles the knobs.
+ *
+ * Used by: views/generators-view.ts.
+ */
+
+import type { Pod33Config } from '../sources/generator-configs';
+import { tapeStore } from '../../../src/modules/masking-tape';
+import type { Panel, PanelKnob } from '../../../src/modules/insert-rack';
+
+/* The POD-33's REF module as a 400-series panel (user, 2026-12-07: "the frequency should be 2 knobs that select the
+   frequency like a selector knob … level should be a stepped potentiometer … beep … and channel … all silk
+   screened"; "look at the M464"). The panel has rotary switches with their positions silk-screened round them, as the
+   M464's CUT switches. The L ONLY key is on a wire to its lamp, as the M464's IN rows. The settings are positions on
+   the knobs; POD_KNOBS changes a position into the REF's config and back. */
+/** The settings of one REF. Why: a short name for the knob functions. */
+export type PodCfg = Pod33Config;
+/** One rotary switch of the REF panel: its legends, its place, and the change between a position and a config. Why: POD_KNOBS. */
+export interface PodKnob { key: string; label: string; legends: string[]; at: [number, number]; d: number; cap: PanelKnob['cap']; small?: boolean;
+  /** The position of a REF's config. */ pos: (o: PodCfg) => number; /** The config that a position sets. */ set: (i: number, o: PodCfg) => Partial<PodCfg> }
+/** The FREQUENCY positions (Hz). Why: the legends and the configs of FREQUENCY L and R. */
+const HZ = [100, 400, 1000, 4000, 10000, 20000];
+/** Gives a frequency legend ("1k"). Why: short legends round a knob. */
+const hzL = (v: number) => (v >= 1000 ? `${v / 1000}k` : `${v}`);
+/** The LEVEL positions (dBFS; −100 = OFF). Why: the stepped LEVEL knob. */
+const LVLS = [-100, -40, -24, -20, -18, -14, -12, 0];
+/** The CHANNEL positions. Why: the CHANNEL knob. */
+const CHS = ['stereo', 'left', 'right', 'invert'] as const;
+/** The BEEP positions [beep, pps]: steady, 1 … 4 beeps each second, then 1, 2 and 10 PPS (one or the other, not both). Why: the BEEP knob. */
+const BEEPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 10]];
+/** The REF panel's knobs. Why: the panel, the paint, the turn and the API card read them. */
+export const POD_KNOBS: PodKnob[] = [
+  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...HZ.map(hzL)], at: [14, 118], d: 11, cap: 'black',
+    pos: (o) => (o.freq ? HZ.indexOf(o.freq) + 1 : 0), set: (i, o) => ({ freq: i ? HZ[i - 1] : 0, freqR: i && o.freqR ? o.freqR : null }) },
+  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...HZ.map(hzL)], at: [39.54, 118], d: 11, cap: 'black',
+    pos: (o) => (o.freqR && o.freqR !== o.freq ? HZ.indexOf(o.freqR) + 1 : 0), set: (i, o) => ({ freqR: i && HZ[i - 1] !== o.freq ? HZ[i - 1] : null }) },
+  // LEVEL is the REF's on / off (user, 2026-12-08: "the red knob should be the on off switch"): OFF stops it, a level plays it.
+  { key: 'lvl', label: 'LEVEL (dBFS)', legends: LVLS.map((v) => (v <= -100 ? 'OFF' : `${v}`)), at: [26.77, 158], d: 13, cap: 'red',
+    pos: (o) => Math.max(0, LVLS.indexOf(o.levelDb)), set: (i) => ({ levelDb: LVLS[i] }) },
+  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 64], d: 11, cap: 'black',
+    pos: (o) => Math.max(0, CHS.indexOf(o.channelMode as typeof CHS[number])), set: (i) => ({ channelMode: CHS[i] }) },
+  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 64], d: 11, cap: 'black', small: true,
+    pos: (o) => Math.max(0, BEEPS.findIndex(([b, p]) => b === (o.pps ? 0 : o.beep ?? 0) && p === (o.pps ?? 0))), set: (i) => ({ beep: BEEPS[i][0], pps: BEEPS[i][1] }) },
+];
+/** Gives the panel item of a REF knob. Why: panelHtml draws PanelKnob items. */
+const knobOf = (k: PodKnob): PanelKnob => ({
+  kind: 'knob', key: k.key, label: k.label, at: k.at, d: k.d, cap: k.cap, small: k.small, min: 0, max: k.legends.length - 1, step: 1,
+  ticks: k.legends.length, fmt: (v) => k.legends[Math.round(v)] ?? '', scale: k.legends.map((l, i) => [i, l] as [number, string]),
+});
+/** The height of the L ONLY row on the panel (mm). Why: the key, its wire, its lamp and its name are on one row. */
+const LONLY_Y = 43;
+/** The REF panel's layout (the M464's style). Why: panelHtml draws it in each REF module. */
+export const POD_PANEL: Panel = {
+  w: 53.54, top: 178, bottom: 34,
+  items: [
+    // The meter on top (the module's), then LEVEL, FREQUENCY, CHANNEL / BEEP, L ONLY (user, 2026-12-08).
+    ...POD_KNOBS.map(knobOf),
+    { kind: 'text', at: [26.77, 144.4], s: 'LEVEL (dBFS)', size: 2.3 },
+    { kind: 'text', at: [26.77, 132], s: 'FREQUENCY Hz', size: 2.3 },
+    { kind: 'text', at: [14, 106.6], s: 'L', size: 2.3 },
+    { kind: 'text', at: [39.54, 106.6], s: 'R', size: 2.3 },
+    // A small scope between FREQUENCY and CHANNEL / BEEP: the REF's own signal (user, 2026-12-08).
+    { kind: 'html', key: 'scope', at: [26.77, 90.5], w: 47 },
+    { kind: 'text', at: [14, 78], s: 'CHANNEL', size: 2.3 },
+    { kind: 'text', at: [39.54, 78], s: 'BEEP', size: 2.3 },
+    // L ONLY below BEEP (user, 2026-12-08: "this button should be below the beep button"), its lamp and name on its left.
+    { kind: 'wire', from: [27, LONLY_Y], to: [39.54, LONLY_Y] },
+    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [39.54, LONLY_Y], d: 8.4, colour: 'black' },
+    { kind: 'text', at: [14, LONLY_Y], s: 'L ONLY', size: 2.3 },
+    { kind: 'led', label: 'BEEP L ONLY', at: [27, LONLY_Y], colour: 'red', when: ['lonly'] },
+  ],
+};
+/** The masking tapes on the REF meters (REF 1 … 4 until the user writes on them). Why: the user can name each REF. */
+export const podTapes = tapeStore('xtm.pod33');
+/** Gives a REF's panel settings: the knobs' positions and the L ONLY key. Why: panelHtml draws the panel at these settings. */
+export const podSettings = (o: PodCfg): Record<string, number | boolean> =>
+  Object.fromEntries([...POD_KNOBS.map((k) => [k.key, k.pos(o)]), ['lonly', !!o.beepLeft]]);

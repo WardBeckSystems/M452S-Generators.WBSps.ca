@@ -1,32 +1,37 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * ABF-1 BATCH (bit flooding; user 2026-12-06): the Bit Spitter batch, odd AES67 flows spread over the multicast blocks
- * (239.255 / .254 / .253 local, 239.192 / .193 / .195 org, 239.1 / 239.100, 232 SSM,
- * 233.252 and 224.3 ad hoc, 234 unicast-prefix, 228 / 230 reserved), 1 to 16 channels,
- * 44.1 to 96 kHz, 125 µs to 4 ms packets, each announced on SAP.
+ * The ABF-1 BATCH (bit flooding; user, 2026-12-06): the Bit Spitter batch. It spreads odd AES67 flows over the
+ * multicast blocks (239.255 / .254 / .253 local, 239.192 / .193 / .195 org, 239.1 / 239.100, 232 SSM, 233.252 and
+ * 224.3 ad hoc, 234 unicast-prefix, 228 / 230 reserved). The flows have 1 to 16 channels, 44.1 to 96 kHz, and 125 µs to
+ * 4 ms packets; SAP announces each flow.
  *
- * One module: its name is the latching key (lit = the batch on the wire), then a strip per
- * flow (name, format), four blocks in quadrants; a strip glows while its flow transmits.
- * The TAP owns the list (wbs_plugin::batch) and plays it: GET / POST /api/batch.
+ * One module: its name is the latching key (lit = the batch on the wire), then one strip for each flow (name, format),
+ * in four blocks in quadrants. A strip glows while its flow transmits. The Tap owns the list (wbs_plugin::batch) and
+ * plays it: GET / POST /api/batch.
+ *
+ * Why a separate file: the BATCH face is one job. Used by: views/generators-view.ts.
  */
 
 import { quads, type QuadGroup } from './quads';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
 
+/** The Tap's address. Why: the BATCH talks to the Tap. */
 const TAP = 'http://localhost:8467';
 
+/** One batch flow, as GET /api/batch gives it. Why: the type of the reply. */
 interface BatchFlow { flow_id: string; name: string; channels: number; sample_rate: number; ptime_ms: number; running: boolean; error?: string | null }
+/** The reply of GET /api/batch. Why: the type of the reply. */
 interface Batch { active: boolean; running: boolean; flows: BatchFlow[] }
 
-/** Its format, two lines: "8 ch · 44.1k" over "1.09 ms" ("250 µs" under 1 ms). */
+/** Gives a flow's format on two lines: "8 ch · 44.1k" above "1.09 ms" ("250 µs" below 1 ms). Why: the strip. */
 const format = (f: BatchFlow): [string, string] => {
   const ms = f.ptime_ms;
   return [`${f.channels} ch · ${f.sample_rate / 1000}k`, ms < 1 ? `${Math.round(ms * 1000)} µs` : `${+ms.toFixed(2)} ms`];
 };
-/** The strip's name: the module says BATCH, the strip says the block. */
+/** Gives the strip's name: the module says BATCH, the strip says the block. Why: no word twice on the face. */
 const short = (name: string): string => name.replace(/^Batch /, '');
-/** Which quadrant a flow sits in: 239 local, 239 org, the rest of 239 + SSM / GLOP, the others. */
+/** Gives the quadrant of a flow: 239 local, 239 org, the rest of 239 + SSM / GLOP, the others. Why: the strips in four blocks. */
 const quadOf = (f: BatchFlow): number => {
   const [a, b] = short(f.name).split(/[ .]/).map(Number);
   if (a === 239 && b >= 253) return 0;
@@ -35,15 +40,17 @@ const quadOf = (f: BatchFlow): number => {
   return 3;
 };
 
+/** The ABF-1 BATCH module: HTML, click, poll, paint and API card. Why: generators-view.ts puts it in the SPITTERS bay. */
 export class BitSpitterBatchPanel {
   private boundTo?: HTMLElement;
   private st: Batch = { active: false, running: false, flows: [] };
-  /** The flow list the strips were drawn for. */
+  /** The flow list that the strips show. */
   private drawn = '';
-  /** null = not asked yet, false = the TAP did not answer. */
+  /** null = not asked yet, false = the Tap did not answer. */
   private tap: boolean | null = null;
   private stopTimer: () => void = () => {};
 
+  /** Gives the HTML of the BATCH module. Why: generators-view.ts puts it in the bay. */
   html(): string {
     return `
         <section class="wbs-mod rc-batch-mod" aria-label="Bit Spitter batch">
@@ -53,6 +60,7 @@ export class BitSpitterBatchPanel {
         </section>`;
   }
 
+  /** Connects the BATCH key and polls the Tap while on screen. Why: `build` of the view. */
   bind(root: HTMLElement): void {
     if (this.boundTo === root) return;
     this.boundTo = root;
@@ -60,15 +68,15 @@ export class BitSpitterBatchPanel {
       const t = (e.target as Element).closest('button');
       if (!t?.dataset.batchPower || !t.closest('.rc-batch-mod')) return;
       const on = !(this.st.active && this.st.running);
-      this.st.active = on; // light it now; the TAP's answer puts it right
+      this.st.active = on; // Light it now; the Tap's answer corrects it.
       this.paint(root);
       void this.call({ active: on });
     });
     this.stopTimer();
-    this.stopTimer = shownEvery(root, 2000, () => void this.call()); // lazy: only while on screen
+    this.stopTimer = shownEvery(root, 2000, () => void this.call()); // Lazy: only while on screen.
   }
 
-  /** The BATCH key on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  /** Gives the Tap API call of the BATCH key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
   apiOf(el: Element): ApiTarget | null {
     const h = el as HTMLElement;
     if (!h.dataset.batchPower || !h.closest('.rc-batch-mod')) return null;
@@ -78,6 +86,7 @@ export class BitSpitterBatchPanel {
       method: 'POST', path: '/api/batch', body: { active: !on }, read: '/api/batch → active, running, flows[].running' };
   }
 
+  /** Reads (or, with `body`, changes) the batch, keeps the reply, and paints. Why: the poll and the key. */
   private async call(body?: unknown): Promise<void> {
     try {
       const res = await fetch(`${TAP}/api/batch`, body === undefined ? { cache: 'no-store' }
@@ -93,6 +102,7 @@ export class BitSpitterBatchPanel {
     if (this.boundTo) this.paint(this.boundTo);
   }
 
+  /** Draws the strips (when the list changes) and lights the key and the strips. Why: each reply. */
   paint(root: HTMLElement): void {
     const mod = root.querySelector('.rc-batch-mod');
     if (!mod) return;
@@ -101,7 +111,7 @@ export class BitSpitterBatchPanel {
     const box = mod.querySelector('.rc-batch-strips');
     if (box && key !== this.drawn) {
       this.drawn = key;
-      // a quadrant's flows are lines of ONE scribble strip (two pitches each: the block, then its format)
+      // The flows of a quadrant are lines of ONE scribble strip (two pitches each: the block, then its format).
       const lines: string[][] = [[], [], [], []];
       for (const f of flows) {
         lines[quadOf(f)].push(`<div class="wbs-line rc-batch-strip" data-batch-flow="${f.flow_id}"><b>${short(f.name)}</b>${format(f).map((t) => `<span>${t}</span>`).join('')}</div>`);
@@ -115,7 +125,7 @@ export class BitSpitterBatchPanel {
       pwr.disabled = this.tap === false;
       pwr.title = this.tap === false ? 'Needs the TAP' : 'The batch: every flow on the network, announced on SAP';
     }
-    // If it glows it goes: a strip glows while its flow is on the wire
+    // If it glows it goes: a strip glows while its flow is on the wire.
     mod.querySelectorAll<HTMLElement>('[data-batch-flow]').forEach((s) => {
       const f = flows.find((x) => x.flow_id === s.dataset.batchFlow);
       s.classList.toggle('live', up && !!f?.running && !f?.error);

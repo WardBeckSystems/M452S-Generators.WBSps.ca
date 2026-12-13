@@ -55,6 +55,43 @@ wbs-generators = { path = "Generators/rust" }
 
 No I/O: the Tap owns the rings.
 
+## Files
+
+| File | Job |
+|---|---|
+| `rust/src/lib.rs` | The crate root: the modules and the re-exports |
+| `rust/src/tone.rs` | `Tone` (a sine at a level) and `WalkingOnes` |
+| `rust/src/grains.rs` | `synthesize_test_signal_buffer`: the sine, pink noise and sweep buffers of the test tones |
+| `rust/src/spitter.rs` | `SpitterSynth`: one ABS-1 pair, sample by sample (the same synth as `web/sources/spitter-synth.ts`) |
+| `rust/src/spitter8.rs` | `Spitter8` and `SpitterBank`: the pairs side by side, the SET's flows |
+| `rust/src/multichannel.rs` | The 8-channel test signals: channel ID and the diagonal |
+| `rust/src/arpeggio.rs` | The song: waves, notes, tracks, scales and a new song |
+| `rust/src/arpeggio/drums.rs` | The drum voices: kick, snare, hats, the choke |
+| `rust/src/arpeggio/synth.rs` | `ArpSynth`: the song played, one frame at a time |
+| `rust/src/ltc.rs` | The LTC generator: SMPTE ST 12-1 timecode as PCM |
+| `rust/src/ltc/decode.rs` | The LTC decoder: `Word`, `Decoder`, `rate_of` |
+| `web/index.ts` | The entry: the XTM imports only from here |
+| `web/host.ts` | The shapes the host fits and its hooks |
+| `web/sources/test-generator.ts` | The Test Generator: sine, pink, sweep, with the tone calibration |
+| `web/sources/pod33-generator.ts` | The POD-33 start and stop (it re-exports the Bit Spitter and the settings) |
+| `web/sources/bitbuddy-generator.ts` | The ABS-1 Bit Spitter start and stop, and its looped file |
+| `web/sources/generator-configs.ts` | The POD-33 and Bit Spitter settings and their defaults |
+| `web/sources/generator-status.ts` | The status line of the browser generators |
+| `web/sources/when-running.ts` | The wait for a running AudioContext |
+| `web/sources/spitter-synth.ts` | One ABS-1 pair, sample by sample |
+| `web/sources/spitter8-synth.ts` | The 8-channel bank of pairs |
+| `web/dsp/sine.ts`, `pink-noise.ts`, `sweep.ts` | The test-tone signals |
+| `web/views/generators-view.ts` | The view: all modules in their tabs, the POD-33 and the CBC tools |
+| `web/views/pod33-panel.ts` | The REF panel's knobs and layout |
+| `web/views/bit-set-panel.ts` | The ABS-1 and ABS-2 modules |
+| `web/views/spitter-options.ts` | The SOURCE and LINE FAULT rings |
+| `web/views/bit-spitter-set-panel.ts` | The ABS-16 SET and its pair modules |
+| `web/views/bit-spitter-batch-panel.ts` | The ABF-1 BATCH module |
+| `web/views/arpeggio-panel.ts` | The arpeggio modules and their note rolls |
+| `web/views/quads.ts` | The quadrants, the dot-matrix key groups and the meter slots |
+| `web/*.css` | The styles of the faces |
+| `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
+
 ## Used by
 
 - [XTM.WBSps.ca](https://xtm.wbsps.ca): submodule `Generators.WBSps.ca/`

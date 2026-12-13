@@ -1,34 +1,44 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! ABS-1 Bit Spitter, sample by sample: the source (tone, pink / white / brown noise,
-//! walking 1s, PRBS-15, min/max, a looped file), the channel B buttons, then a fault on
-//! the AES3 line. The browser runs the same thing (web/sources/spitter-synth.ts): keep
-//! the two in step.
+//! The ABS-1 Bit Spitter, sample by sample: the source (sweep, tone, pink / white / brown noise, walking 1s, PRBS-15,
+//! min/max, a looped file), the channel B buttons, then a fault on the AES3 line.
+//!
+//! Why a separate file: one AES pair of the Bit Spitter is one job. spitter8.rs puts pairs side by side. The browser
+//! runs the same synth (web/sources/spitter-synth.ts): keep the two the same.
+//!
+//! Used by: spitter8.rs (each pair), the Tap's Bit Buddy (ABS-1) flow.
 
 use std::f64::consts::PI;
 use std::sync::Arc;
 
+/// 2π. Why: each phase step.
 const TWO_PI: f64 = 2.0 * PI;
-/// One 20 Hz → 20 kHz sweep (seconds).
+/// The length of one 20 Hz → 20 kHz sweep (seconds). Why: the sweep repeats at this period.
 pub const SWEEP_S: f64 = 10.0;
 
 /// A looped file: interleaved stereo f32 at `rate`.
+///
+/// Why: the ABS-2 SOURCE can be a WAV or MP3 that the Tap decodes; the synth plays it on a loop.
 #[derive(Clone)]
 pub struct SpitterFile {
     pub pcm: Arc<Vec<f32>>,
     pub rate: f64,
 }
 
+/// The settings of one Bit Spitter pair, as the panel sets them.
+///
+/// Why: the Tap makes a `SpitterSynth` from these settings for each pair.
 #[derive(Clone)]
 pub struct SpitterParams {
     /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax | file
     pub pattern: String,
-    /// dBFS; None = OFF
+    /// dBFS; None = OFF.
     pub level: Option<f64>,
+    /// The TONE frequency (Hz).
     pub tone: f64,
     pub cycle: bool,
     pub invert: bool,
     pub b_off: bool,
-    /// EXT with no reference: clock stopped
+    /// EXT with no reference: the clock stopped.
     pub muted: bool,
     /// clean | noise | badeq | jitter | drop | slip | biphase | noclock
     pub fault: String,
@@ -36,6 +46,7 @@ pub struct SpitterParams {
 }
 
 impl Default for SpitterParams {
+    /// The panel's start: sweep at −20 dBFS, 1 kHz, clean. Why: a new pair starts with a signal that shows on a meter.
     fn default() -> Self {
         SpitterParams {
             pattern: "sweep".into(), level: Some(-20.0), tone: 1000.0, cycle: false, invert: false,
@@ -44,6 +55,9 @@ impl Default for SpitterParams {
     }
 }
 
+/// The synth of one Bit Spitter pair: the source, channel B and the line fault, one stereo frame at a time.
+///
+/// Why: the Tap's Bit Spitter flows and the SET's banks play it. The state continues across blocks.
 pub struct SpitterSynth {
     p: SpitterParams,
     sr: f64,
@@ -64,6 +78,7 @@ pub struct SpitterSynth {
 }
 
 impl SpitterSynth {
+    /// Makes a synth with the settings `p` at `sample_rate`. Why: a pair starts again when its settings change.
     pub fn new(p: SpitterParams, sample_rate: f64) -> Self {
         SpitterSynth {
             p, sr: sample_rate, t: 0, phase: 0.0, lfsr: 0x7ace, seed: 0x2545f491, pink: [0.0; 7], brown: 0.0,
@@ -72,6 +87,7 @@ impl SpitterSynth {
         }
     }
 
+    /// Gives a random number in 0 … 1 (xorshift32). Why: the noises and the faults; the same generator as the browser.
     fn rnd(&mut self) -> f64 {
         let mut x = self.seed;
         x ^= x << 13;
@@ -80,10 +96,12 @@ impl SpitterSynth {
         self.seed = x;
         x as f64 / 4294967296.0
     }
+    /// Gives a random number in a … b. Why: the random gaps and lengths of fault events.
     fn between(&mut self, a: f64, b: f64) -> f64 {
         a + (b - a) * self.rnd()
     }
 
+    /// Gives the next frame of the source (before channel B and the fault). Why: `next` adds the rest.
     fn source(&mut self) -> (f64, f64) {
         let amp = self.p.level.map(|l| 10f64.powf(l / 20.0)).unwrap_or(0.0);
         let sr = self.sr;
@@ -94,8 +112,8 @@ impl SpitterSynth {
                 v
             }
             "sweep" | "sweepdown" => {
-                // 20 Hz → 20 kHz logarithmic, every SWEEP_S seconds; sweepdown the same falling, 20 kHz → 20 Hz
-                // (user, 2026-12-12: "an ASSENDING tone … so we can offer both")
+                // 20 Hz → 20 kHz, logarithmic, each SWEEP_S seconds. sweepdown is the same, falling: 20 kHz → 20 Hz
+                // (user, 2026-12-12: "an ASSENDING tone … so we can offer both").
                 let t = (self.t as f64 / sr) % SWEEP_S;
                 let up = if self.p.pattern == "sweep" { t / SWEEP_S } else { 1.0 - t / SWEEP_S };
                 let f = 20.0 * 1000f64.powf(up);
@@ -152,7 +170,9 @@ impl SpitterSynth {
         (v, v)
     }
 
-    /// One stereo frame.
+    /// Gives the next stereo frame: the source, then channel B (off, invert, cycle), the mute, and the line fault.
+    ///
+    /// Why: the callers take one frame at a time into their rings.
     pub fn next(&mut self) -> (f64, f64) {
         let (a, mut b) = self.source();
         let mut a = a;
@@ -174,6 +194,9 @@ impl SpitterSynth {
         self.fault(a, b)
     }
 
+    /// Puts the selected AES3 line fault on a frame (noise, bad EQ, jitter, dropouts, slips, biphase errors, no clock).
+    ///
+    /// Why: LINE FAULT lets a receiver and its meters show what a bad line sounds like. Events come at random gaps.
     fn fault(&mut self, mut l: f64, mut r: f64) -> (f64, f64) {
         let sr = self.sr;
         let mut in_event = false;
@@ -252,6 +275,7 @@ impl SpitterSynth {
         (l, r)
     }
 
+    /// Gives a random wrong sample (±0.2 … 0.9). Why: a bit error on the line.
     fn err(&mut self) -> f64 {
         let s = if self.rnd() < 0.5 { -1.0 } else { 1.0 };
         s * self.between(0.2, 0.9)
@@ -289,7 +313,7 @@ mod tests {
     fn sweep_is_the_default_and_climbs() {
         assert_eq!(SpitterParams::default().pattern, "sweep");
         let mut s = SpitterSynth::new(SpitterParams { level: Some(-20.0), ..Default::default() }, 48000.0);
-        // zero crossings in the first and last 100 ms of a sweep: low then high frequency
+        // The zero crossings in the first and the last 100 ms of a sweep: low frequency, then high frequency.
         let mut count = |n: usize, s: &mut SpitterSynth| { let mut z = 0; let mut last = 0.0; for _ in 0..n { let (l, _) = s.next(); if (l >= 0.0) != (last >= 0.0) { z += 1; } last = l; } z };
         let lo = count(4800, &mut s);
         for _ in 0..(48000 * 9 + 38400) { s.next(); }

@@ -1,0 +1,72 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/**
+ * The settings of the two browser generators: the POD-33 reference tone (`Pod33Config`) and the ABS-1 Bit Spitter
+ * (`BitBuddyConfig`), with their defaults.
+ *
+ * Why a separate file: the host (host.ts), both generators and the status line use these shapes. A file of its own
+ * keeps the generators free of import loops.
+ *
+ * Used by: pod33-generator.ts (re-exports them), bitbuddy-generator.ts, generator-status.ts, host.ts,
+ * views/bit-set-panel.ts, views/generators-view.ts, views/pod33-panel.ts.
+ */
+
+/** The settings of one POD-33 REF. Why: the Web Router keeps them, and the generator plays them. */
+export interface Pod33Config {
+  freq: number;            // 100, 400, 1000, 0 (silence).
+  /** Split tone: the right channel's own frequency (e.g. 1 kHz left / 4 kHz right); null = same as left. */
+  freqR?: number | null;
+  /** Beeps per second (1, 2, 3, 4: a beep every 1/1, 1/2, 1/3, 1/4 s); 0 / absent = steady tone. */
+  beep?: number;
+  /** Beep the left channel only (the right stays steady): a stereo ident. */
+  beepLeft?: boolean;
+  /** Pulses per second (1, 2, 10): a 10 ms burst of a 400 Hz square on each tick of the UTC second; 0 / absent = none. */
+  pps?: number;
+  levelDb: number;         // 0, -6, -12, -14, -18, -20, -24, -40, -50, -60, -100 (off).
+  refClock: 'video' | 'aes' | 'int48' | 'int96';
+  channelMode: 'stereo' | 'left' | 'right' | 'invert';
+}
+
+/** The settings of the ABS-1 Bit Spitter (and its ABS-2 extras). Why: the Web Router keeps them, and the generator plays them. */
+export interface BitBuddyConfig {
+  /** Source: tone, noise, test patterns or a looped WAV / MP3 file. */
+  pattern: 'sweep' | 'sweepdown' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
+  sampleRate: 48000 | 44100 | 32000 | 96000;
+  proMode: boolean;            // true = Professional AES3, false = Consumer S/PDIF.
+  audioData: 'audio' | 'data'; // PCM audio or a non-audio bitstream.
+  /* The ABS-1 Bit Spitter front panel (abs1v103.asm PROCESS). */
+  level: 0 | -12 | -20 | null; // AUDIO LEVEL lamps: 0 / -12 / -20 dBFS, null = OFF.
+  tone: 1000 | 400;            // TONE: 1KHz / 400Hz.
+  ext: boolean;                // SAMPLE RATE at EXT (lock to an AES reference).
+  cycle: boolean;              // CHB CYCLE: channel B on/off each ~0.5 s.
+  invert: boolean;             // CHB INVERT: channel B out of phase.
+  bOff: boolean;               // CHB OFF: channel B muted.
+  invalid: boolean;            // INVALID: the validity bit set on the AES stream.
+  /** A fault on the AES3 line (what the receiver hears). */
+  fault: 'clean' | 'noise' | 'badeq' | 'jitter' | 'drop' | 'slip' | 'biphase' | 'noclock';
+  /** The looped file's name (pattern 'file'). */
+  fileName?: string;
+}
+
+/** The POD-33 at the start: 1 kHz at −18 dBFS, stereo. Why: a REF that the host has not set. */
+export const DEFAULT_POD33_CONFIG: Pod33Config = {
+  freq: 1000,
+  levelDb: -18, // Ward-Beck EBU standard 0 VU calibration.
+  refClock: 'int48',
+  channelMode: 'stereo'
+};
+
+/** The Bit Spitter at the start: sweep at −20 dBFS, 48 kHz, professional, clean. Why: the settings before the first change. */
+export const DEFAULT_BITBUDDY_CONFIG: BitBuddyConfig = {
+  pattern: 'sweep',
+  sampleRate: 48000,
+  proMode: true,
+  audioData: 'audio',
+  level: -20,
+  tone: 1000,
+  ext: false,
+  cycle: false,
+  invert: false,
+  bOff: false,
+  invalid: false,
+  fault: 'clean',
+};

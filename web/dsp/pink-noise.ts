@@ -1,9 +1,12 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * Looping stereo pink noise (Paul Kellet filter) test signal.
+ * A test signal: looped stereo pink noise (Paul Kellet filter).
+ *
+ * Why a separate file: each test-tone source of test-generator.ts is one file in dsp/. Used by:
+ * sources/test-generator.ts.
  */
 
-/** Fill a 4-second stereo buffer of Paul Kellet pink noise. */
+/** Makes a 4-second stereo buffer of Paul Kellet pink noise. Why: `startPinkNoise` loops it. */
 export function createPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
   const bufferSize = ctx.sampleRate * 4;
   const buffer = ctx.createBuffer(2, bufferSize, ctx.sampleRate);
@@ -25,6 +28,7 @@ export function createPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
+/** Starts looped pink noise into `dest` and gives the node. Why: the Test Generator's 'pink'. */
 export function startPinkNoise(ctx: AudioContext, dest: AudioNode): AudioBufferSourceNode {
   const noiseNode = ctx.createBufferSource();
   noiseNode.buffer = createPinkNoiseBuffer(ctx);

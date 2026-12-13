@@ -1,0 +1,43 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/**
+ * The status line of the browser generators: what the POD-33 and the ABS-1 Bit Spitter play now.
+ *
+ * Why a separate file: both generators (pod33-generator.ts, bitbuddy-generator.ts) call it after each start and stop.
+ *
+ * Used by: pod33-generator.ts, bitbuddy-generator.ts.
+ */
+
+import type { GeneratorEngine } from '../host';
+import { DEFAULT_POD33_CONFIG, DEFAULT_BITBUDDY_CONFIG } from './generator-configs';
+
+/**
+ * Tells the engine's status listener what plays now: the POD-33, the Bit Spitter, or both.
+ *
+ * Why: the host shows one status line for the browser generators.
+ */
+export function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
+  const hasPod33 = !!(engine as any).pod33Node;
+  const hasBitBuddy = !!(engine as any).bitBuddyNode;
+
+  if (hasPod33 && hasBitBuddy) {
+    engine.sourceType = 'test';
+    engine.onStatusChange?.({
+      type: 'test',
+      label: `POD-33 Tone & ABS-1 Bit Spitter (Dual Concurrent Flows Active)`
+    });
+  } else if (hasPod33) {
+    engine.sourceType = 'test';
+    const cfg = (engine as any).pod33Node?.config || DEFAULT_POD33_CONFIG;
+    engine.onStatusChange?.({
+      type: 'test',
+      label: `POD-33 Tone (${cfg.freq}Hz @ ${cfg.levelDb}dBFS ${cfg.channelMode.toUpperCase()})`
+    });
+  } else if (hasBitBuddy) {
+    engine.sourceType = 'test';
+    const cfg = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
+    engine.onStatusChange?.({
+      type: 'test',
+      label: `ABS-1 Bit Spitter (${cfg.pattern.toUpperCase()} · ${cfg.proMode ? 'PRO' : 'CONS'})`
+    });
+  }
+}

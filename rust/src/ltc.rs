@@ -1,36 +1,41 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! SMPTE ST 12-1 linear timecode (LTC) as PCM: the 80-bit word, biphase mark, 29.97 / 59.94 drop frame.
 //!
-//! Every sample is a pure function of its time of day (no state carried between blocks): the
-//! generator is given a sample's position as samples since midnight and works out the frame,
-//! the bit and the phase inside the bit from exact integer ratios. So frame 00 bit 0 sits on
-//! every second boundary of the reference (at the integer rates), two generators of the same
-//! rate fed the same clock are sample-identical, and nothing drifts block to block.
+//! Why: the Tap's TC24 … TC100 generators (user, 2026-12-06: "TC24 TC25 TC29 TC30 TC59 TC60 TC100") send LTC, and the
+//! TC-R reader reads it back. This file holds the labels, the word and the generator. ltc/decode.rs holds the reader
+//! (`Decoder`, `Word`, `rate_of`), re-exported here.
 //!
-//! The word (ST 12-1, bit 0 first): frame units 0-3, frame tens 8-9, drop frame 10, colour
-//! frame 11, seconds units 16-19, tens 24-26, minutes units 32-35, tens 40-42, hours units
-//! 48-51, tens 56-57; user bits in the eight groups 4, 12, 20, 28, 36, 44, 52, 60; binary
-//! group flags; the biphase phase correction (bit 27 at 24 / 30, bit 59 at 25 and at the high
-//! rates) set so every word has an even number of zeros, and the sync word 64-79
+//! Each sample is a pure function of its time of day (no state between blocks). The generator gets a sample's
+//! position as samples since midnight. From exact integer ratios, it calculates the frame, the bit and the phase in the
+//! bit. Thus:
+//! - frame 00 bit 0 is on each second boundary of the reference (at the integer rates);
+//! - two generators of the same rate on the same clock give the same samples;
+//! - nothing drifts from block to block.
+//!
+//! The word (ST 12-1, bit 0 first): frame units 0-3, frame tens 8-9, drop frame 10, colour frame 11, seconds units
+//! 16-19, tens 24-26, minutes units 32-35, tens 40-42, hours units 48-51, tens 56-57. User bits are in the eight groups
+//! 4, 12, 20, 28, 36, 44, 52, 60. Then the binary group flags, and the biphase phase correction (bit 27 at 24 / 30, bit
+//! 59 at 25 and at the high rates), set so that each word has an even number of zeros. The sync word is bits 64-79
 //! (0011 1111 1111 1101).
 //!
-//! Above 30 fps the frame field (two bits of tens: 0 … 39) cannot hold the frame, so the word
-//! counts frame groups as ST 12-1 does for 50 / 60 fps: at 59.94 / 60 the frame pair (0 … 29) with
-//! bit 27 set on the pair's second frame; at 100 (four 25 fps frames a label, the same idea carried
-//! on) the frame quad (0 … 24) with the frame in the quad in bits 27 (1) and 43 (2).
+//! Above 30 fps, the frame field (two bits of tens: 0 … 39) cannot hold the frame. Thus the word counts frame groups,
+//! as ST 12-1 does for 50 / 60 fps:
+//! - At 59.94 / 60: the frame pair (0 … 29), with bit 27 set on the second frame of the pair.
+//! - At 100 (four 25 fps frames for each label, the same idea): the frame quad (0 … 24), with the frame in the quad in
+//!   bits 27 (1) and 43 (2).
 //!
-//! Biphase mark: every bit cell starts with a transition, a 1 has a second one half way. With
-//! the phase correction every word starts at the same level, so a sample's level is the
-//! parity of the transitions before it in its word. Each output sample is the mean of 8 sub
-//! samples across its own interval (a box filter: the edges are slewed over a sample, about
-//! 21 µs at 48 kHz, inside ST 12-1's 25 ± 5 µs rise time) at half scale (-6 dBFS).
-//!
-//! `Decoder` reads it back (the TAP's TC-R reader): zero crossings with hysteresis, each interval a
-//! whole bit cell (0) or half of one (two halves: 1) against a cell length it learns as it goes
-//! (24 … 100 fps at any sample rate), the bits shifted in until the sync word closes a word.
-//! Forwards only (a word played backwards is not read).
+//! Biphase mark: each bit cell starts with a transition; a 1 has a second transition at the half. With the phase
+//! correction, each word starts at the same level. Thus the level of a sample is the parity of the transitions before
+//! it in its word. Each output sample is the mean of 8 sub-samples across its interval (a box filter). The edges thus
+//! have a slope over one sample, approx. 21 µs at 48 kHz, in ST 12-1's 25 ± 5 µs rise time. The level is half scale
+//! (−6 dBFS).
 
-/// One LTC rate: the XTM's model number (TC24 …), frames a second as a ratio, drop frame.
+mod decode;
+pub use decode::{rate_of, Decoder, Word};
+
+/// One LTC rate: the XTM's model number (TC24 …), the frames each second as a ratio, and drop frame.
+///
+/// Why: the generators, the reader and the API select a rate by its `key`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rate {
     pub key: &'static str,
@@ -41,14 +46,15 @@ pub struct Rate {
 }
 
 impl Rate {
-    /// The labels' frames a second (30 for 29.97).
+    /// Gives the frames each second of the labels (30 for 29.97). Why: the frame field counts to this number.
     pub fn nominal(&self) -> u64 {
         self.num.div_ceil(self.den)
     }
+    /// Gives the real frames each second. Why: the reader and the tests compare rates.
     pub fn fps(&self) -> f64 {
         self.num as f64 / self.den as f64
     }
-    /// "29.97 DF", "25".
+    /// Gives the name of the rate ("29.97 DF", "25"). Why: the face and `rate_of` show it.
     pub fn name(&self) -> String {
         let f = self.fps();
         let n = if f.fract() == 0.0 { format!("{f:.0}") } else { format!("{f:.2}") };
@@ -57,6 +63,8 @@ impl Rate {
 }
 
 /// The seven rates (user, 2026-12-06: "TC24 TC25 TC29 TC30 TC59 TC60 TC100").
+///
+/// Why: one TC generator for each rate.
 pub const RATES: [Rate; 7] = [
     Rate { key: "24", model: "TC24", num: 24, den: 1, drop: false },
     Rate { key: "25", model: "TC25", num: 25, den: 1, drop: false },
@@ -67,12 +75,14 @@ pub const RATES: [Rate; 7] = [
     Rate { key: "100", model: "TC100", num: 100, den: 1, drop: false },
 ];
 
+/// The seconds in one day. Why: the labels wrap at midnight.
 pub const DAY_S: u64 = 86_400;
-/// Half scale: -6 dBFS.
+/// The output level: half scale, −6 dBFS. Why: each generator uses one fixed level, and the tests check it.
 pub const LEVEL: f64 = 0.5;
+/// The sub-samples for each output sample. Why: the box filter that gives the edges their rise time.
 const SUB: u64 = 8;
 
-/// A timecode label.
+/// A timecode label: hours, minutes, seconds, frames. Why: the words carry it, and the reader gives it back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tc {
     pub h: u32,
@@ -82,19 +92,22 @@ pub struct Tc {
 }
 
 impl std::fmt::Display for Tc {
+    /// Writes "HH:MM:SS:FF". Why: the face, the log and the tests show labels this way.
     fn fmt(&self, w: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(w, "{:02}:{:02}:{:02}:{:02}", self.h, self.m, self.s, self.f)
     }
 }
 
-/// The label of real frame `n` since midnight (drop frame: 2 labels a minute dropped at 29.97, 4 at 59.94, but not
-/// on the tenth minutes).
+/// Gives the label of real frame `n` since midnight. Drop frame removes 2 labels each minute at 29.97 and 4 at 59.94,
+/// but not on each tenth minute.
+///
+/// Why: the generator and the API need the label of each frame.
 pub fn label(r: &Rate, n: u64) -> Tc {
     let fps = r.nominal();
     let n = if r.drop {
-        let d = fps / 15; // 2 at 30, 4 at 60
-        let per10 = fps * 600 - 9 * d; // real frames in ten minutes
-        let per1 = fps * 60 - d; // in a dropped minute
+        let d = fps / 15; // 2 at 30, 4 at 60.
+        let per10 = fps * 600 - 9 * d; // The real frames in ten minutes.
+        let per1 = fps * 60 - d; // The real frames in a minute with dropped labels.
         let (tens, rem) = (n / per10, n % per10);
         let extra = if rem < d { 0 } else { d * ((rem - d) / per1) };
         n + 9 * d * tens + extra
@@ -106,19 +119,23 @@ pub fn label(r: &Rate, n: u64) -> Tc {
     Tc { h: ((s / 3600) % 24) as u32, m: ((s / 60) % 60) as u32, s: (s % 60) as u32, f: f as u32 }
 }
 
-/// Frames a label at a rate: 1 up to 30 fps, 2 at 59.94 / 60, 4 at 100.
+/// Gives the frames for each label at a rate: 1 up to 30 fps, 2 at 59.94 / 60, 4 at 100.
+///
+/// Why: above 30 fps, the word counts frame groups (see the module comment).
 pub fn group(nominal: u64) -> u32 {
     if nominal <= 30 { 1 } else if nominal % 30 == 0 { (nominal / 30) as u32 } else { (nominal / 25) as u32 }
 }
 
-/// The 80 bits of a word (bit 0 first), user bits empty.
+/// Gives the 80 bits of a word (bit 0 first), with empty user bits. Why: the generator and the tests make words.
 pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
     word_ub(r, tc, &UserBits::NONE)
 }
 
-/// What rides in a word beside the time: the eight user-bit groups (group 1 first, a nibble each) and the binary group
-/// flags BGF0 / BGF1 / BGF2 (ST 12-1: bits 43 / 58 / 59 at 24 / 30 fps, 27 / 58 / 43 at 25; not carried at the high
-/// rates, whose bits 27 / 43 count the frame in its group).
+/// The data in a word next to the time: the eight user-bit groups (group 1 first, one nibble each) and the binary group
+/// flags BGF0 / BGF1 / BGF2. ST 12-1 puts them in bits 43 / 58 / 59 at 24 / 30 fps and 27 / 58 / 43 at 25. The high
+/// rates do not carry them, because their bits 27 / 43 count the frame in its group.
+///
+/// Why: the Tap's TC generators can carry the date and the time zone (ST 309).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct UserBits {
     pub groups: [u8; 8],
@@ -126,11 +143,14 @@ pub struct UserBits {
 }
 
 impl UserBits {
+    /// No user bits. Why: the default of each word.
     pub const NONE: UserBits = UserBits { groups: [0; 8], bgf: [false; 3] };
 
-    /// SMPTE ST 309 date and time zone (YYMMDD form): groups 1-2 the day, 3-4 the month, 5-6 the year (units first),
-    /// 7-8 the zone code, BGF2 set (BGF0 clear) to say so. `zone_min` east of UTC; whole hours have their codes
-    /// (00 UTC, 01 … 12 = UTC-1 … -12, 13 = +13, 14 … 25 = +12 … +1, in BCD), anything else 39 (undefined).
+    /// Gives the SMPTE ST 309 date and time zone (YYMMDD form): groups 1-2 the day, 3-4 the month, 5-6 the year (units
+    /// first), 7-8 the zone code. BGF2 is set (BGF0 clear) to tell a reader. `zone_min` is east of UTC. Whole hours have
+    /// their codes (00 UTC, 01 … 12 = UTC-1 … -12, 13 = +13, 14 … 25 = +12 … +1, in BCD); other zones are 39 (undefined).
+    ///
+    /// Why: the timecode that is recorded must carry its date.
     pub fn st309(year: u32, month: u32, day: u32, zone_min: i32) -> UserBits {
         let code: u8 = if zone_min % 60 != 0 {
             0x39
@@ -146,13 +166,13 @@ impl UserBits {
         }
     }
 
-    /// The groups as hex, group 1 first (as `Word::user` reads them).
+    /// Gives the groups as hex, group 1 first (as `Word::user` reads them). Why: the API and the tests compare them.
     pub fn hex(&self) -> String {
         self.groups.iter().map(|g| format!("{:X}", g & 0xF)).collect()
     }
 }
 
-/// The 80 bits of a word (bit 0 first) carrying `ub`.
+/// Gives the 80 bits of a word (bit 0 first) that carries `ub`. Why: the generator builds each word with its user bits.
 pub fn word_ub(r: &Rate, tc: Tc, ub: &UserBits) -> [bool; 80] {
     let g = group(r.nominal());
     let sub = tc.f % g;
@@ -181,42 +201,47 @@ pub fn word_ub(r: &Rate, tc: Tc, ub: &UserBits) -> [bool; 80] {
         b[27] = sub & 1 == 1;
         b[43] = sub & 2 == 2;
     }
-    // sync word 0011 1111 1111 1101
+    // The sync word: 0011 1111 1111 1101.
     for (i, v) in [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1].iter().enumerate() {
         b[64 + i] = *v == 1;
     }
     let corr = if r.nominal() % 25 == 0 || g > 1 { 59 } else { 27 };
     b[corr] = false;
     let ones = b.iter().filter(|x| **x).count();
-    b[corr] = ones % 2 == 1; // an even number of ones (and of zeros) in the word
+    b[corr] = ones % 2 == 1; // An even number of ones (and of zeros) in the word.
     b
 }
 
-/// One generator's sample source: rate, PCM rate, and the frame it last built (a word is built once per frame).
+/// The sample source of one generator: the rate, the PCM rate, and the frame that it built last (it builds a word one
+/// time for each frame).
+///
+/// Why: each TC generator flow of the Tap has one.
 pub struct Ltc {
     pub rate: Rate,
-    /// the user bits every word carries (`set_user`)
+    /// The user bits that each word carries (`set_user`).
     user: UserBits,
     pub sample_rate: u64,
     frame: u64,
     bits: [bool; 80],
-    /// the level before each bit cell (biphase transitions so far in the word)
+    /// The level before each bit cell (the biphase transitions before it in the word).
     starts: [bool; 80],
 }
 
 impl Ltc {
+    /// Makes a generator at `rate` and `sample_rate`. Why: one for each TC flow.
     pub fn new(rate: Rate, sample_rate: u32) -> Self {
         let mut l = Ltc { rate, user: UserBits::NONE, sample_rate: sample_rate as u64, frame: u64::MAX, bits: [false; 80], starts: [false; 80] };
         l.build(0);
         l
     }
 
+    /// Builds the word of `frame` and the level before each of its cells. Why: `level` reads them for each sub-sample.
     fn build(&mut self, frame: u64) {
         self.frame = frame;
         self.bits = word_ub(&self.rate, label(&self.rate, frame), &self.user);
         let mut lvl = false;
         for i in 0..80 {
-            lvl = !lvl; // the cell's opening transition
+            lvl = !lvl; // The opening transition of the cell.
             self.starts[i] = lvl;
             if self.bits[i] {
                 lvl = !lvl;
@@ -224,7 +249,9 @@ impl Ltc {
         }
     }
 
-    /// The user bits from the next word on (the word in hand built again when they change).
+    /// Sets the user bits from the next word. When they change, the current word is built again.
+    ///
+    /// Why: the Tap sets the date and the time zone (`UserBits::st309`).
     pub fn set_user(&mut self, ub: UserBits) {
         if ub != self.user {
             self.user = ub;
@@ -233,9 +260,11 @@ impl Ltc {
         }
     }
 
-    /// The level (±1) at sub-sample position `p` (units of 1 / (sample_rate · SUB) s since midnight).
+    /// Gives the level (±LEVEL) at sub-sample position `p` (units of 1 / (sample_rate · SUB) s since midnight).
+    ///
+    /// Why: `fill` takes the mean of SUB levels for each sample.
     fn level(&mut self, p: u64) -> f64 {
-        // bit cells since midnight = p · fps · 80 / (sample_rate · SUB), as an exact ratio
+        // The bit cells since midnight = p · fps · 80 / (sample_rate · SUB), as an exact ratio.
         let den = self.sample_rate * SUB * self.rate.den;
         let num = p as u128 * (self.rate.num * 80) as u128;
         let cell = (num / den as u128) as u64;
@@ -248,7 +277,9 @@ impl Ltc {
         if lvl { LEVEL } else { -LEVEL }
     }
 
-    /// `out.len()` samples starting at sample `day_sample` since midnight (wraps at midnight).
+    /// Fills `out.len()` samples, from sample `day_sample` since midnight (it wraps at midnight).
+    ///
+    /// Why: the TC flow writes one block at a time, from the house clock.
     pub fn fill(&mut self, day_sample: u64, out: &mut [f64]) {
         let day = DAY_S * self.sample_rate;
         for (i, o) in out.iter_mut().enumerate() {
@@ -261,165 +292,10 @@ impl Ltc {
         }
     }
 
-    /// The label at sample `day_sample` since midnight.
+    /// Gives the label at sample `day_sample` since midnight. Why: the face and the API show the label now.
     pub fn label_at(&self, day_sample: u64) -> Tc {
         let n = (day_sample % (DAY_S * self.sample_rate)) as u128 * self.rate.num as u128 / (self.sample_rate * self.rate.den) as u128;
         label(&self.rate, n as u64)
-    }
-}
-
-/// A word as read: the label, its flags, the user bits and the 80 bits themselves.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Word {
-    pub tc: Tc,
-    pub drop: bool,
-    pub colour: bool,
-    /// the eight user-bit groups as hex, group 1 first ("00000000")
-    pub user: String,
-    /// bits 27, 43, 58, 59 (binary group flags and the phase correction, whose roles change with the rate)
-    pub flags: [bool; 4],
-    /// an even number of zeros (the phase correction did its work)
-    pub parity_ok: bool,
-    /// the 80 bits, bit 0 first
-    pub bits: [bool; 80],
-    /// the sample (since the decoder began) where the word ended
-    pub at: u64,
-}
-
-impl Word {
-    /// `g`: frames a label (group()), from the rate the reader hears
-    fn of(b: &[bool; 80], at: u64, g: u32) -> Word {
-        let n = |at: usize, w: usize| (0..w).map(|j| (b[at + j] as u32) << j).sum::<u32>();
-        let sub = if g > 1 { b[27] as u32 + 2 * (b[43] as u32) * (g > 2) as u32 } else { 0 };
-        let tc = Tc { h: n(56, 2) * 10 + n(48, 4), m: n(40, 3) * 10 + n(32, 4), s: n(24, 3) * 10 + n(16, 4), f: (n(8, 2) * 10 + n(0, 4)) * g + sub };
-        let user: String = (0..8).map(|g| format!("{:X}", n(4 + 8 * g, 4))).collect();
-        Word {
-            tc,
-            drop: b[10],
-            colour: b[11],
-            user,
-            flags: [b[27], b[43], b[58], b[59]],
-            parity_ok: b.iter().filter(|x| !**x).count() % 2 == 0,
-            bits: *b,
-            at,
-        }
-    }
-}
-
-const SYNC: [bool; 16] = [false, false, true, true, true, true, true, true, true, true, true, true, true, true, false, true];
-
-/// LTC from PCM, a block at a time.
-pub struct Decoder {
-    rate: f64,
-    /// samples seen
-    n: u64,
-    /// the level: high, and the last crossing (fractional sample)
-    high: bool,
-    last_edge: f64,
-    /// the learnt bit cell, samples
-    cell: f64,
-    /// a half cell waiting for its pair
-    half: bool,
-    bits: [bool; 80],
-    have: usize,
-    /// the running peak (for the hysteresis)
-    peak: f32,
-    prev: f32,
-}
-
-impl Decoder {
-    pub fn new(sample_rate: u32) -> Self {
-        let rate = sample_rate as f64;
-        Decoder { rate, n: 0, high: false, last_edge: -1.0, cell: rate / 2400.0, half: false, bits: [false; 80], have: 0, peak: 0.0, prev: 0.0 }
-    }
-
-    /// The bit cell learnt, in samples (the frame rate is sample_rate / (80 · cell)).
-    pub fn cell(&self) -> f64 {
-        self.cell
-    }
-    /// Frames a second by the cell learnt.
-    pub fn fps(&self) -> f64 {
-        self.rate / (80.0 * self.cell)
-    }
-    /// The level's peak (0 … 1).
-    pub fn peak(&self) -> f32 {
-        self.peak
-    }
-
-    fn bit(&mut self, v: bool, out: &mut Vec<Word>) {
-        self.bits.copy_within(1.., 0);
-        self.bits[79] = v;
-        self.have = (self.have + 1).min(80);
-        if self.have == 80 && self.bits[64..] == SYNC {
-            // the rate heard says how many frames a label holds (above 40 fps: pairs; above 80: quads)
-            let f = self.fps();
-            let g = if f > 80.0 { 4 } else if f > 40.0 { 2 } else { 1 };
-            out.push(Word::of(&self.bits, self.n, g));
-            self.have = 16; // the sync word is the next word's start of nothing: 64 more bits to come
-        }
-    }
-
-    fn interval(&mut self, d: f64, out: &mut Vec<Word>) {
-        // a lost carrier, or a crossing far too soon or late: start over
-        if d > self.cell * 3.0 || d < 1.0 {
-            self.half = false;
-            self.have = 0;
-            if d > 1.0 && d < self.rate / 1000.0 {
-                self.cell = d; // learn a new rate from a long interval
-            }
-            return;
-        }
-        if d < self.cell * 0.75 {
-            self.cell += 0.05 * (2.0 * d - self.cell);
-            if self.half {
-                self.half = false;
-                self.bit(true, out);
-            } else {
-                self.half = true;
-            }
-        } else {
-            self.cell += 0.05 * (d - self.cell);
-            if self.half {
-                // a lone half: out of step
-                self.half = false;
-                self.have = 0;
-            }
-            self.bit(false, out);
-        }
-    }
-
-    /// Read a block; the words it closed.
-    pub fn push(&mut self, x: &[f32]) -> Vec<Word> {
-        let mut out = Vec::new();
-        for &v in x {
-            self.peak = (self.peak * 0.9999).max(v.abs());
-            let th = (self.peak * 0.1).max(0.002);
-            let cross = if self.high { v < -th } else { v > th };
-            if cross {
-                // the crossing between the last sample and this one (linear)
-                let frac = if (v - self.prev).abs() > 1e-9 { (-self.prev / (v - self.prev)).clamp(0.0, 1.0) as f64 } else { 0.5 };
-                let at = self.n as f64 - 1.0 + frac;
-                if self.last_edge >= 0.0 {
-                    let d = at - self.last_edge;
-                    self.interval(d, &mut out);
-                }
-                self.last_edge = at;
-                self.high = !self.high;
-            }
-            self.prev = v;
-            self.n += 1;
-        }
-        out
-    }
-}
-
-/// The frame rate a run of words says: the highest frame label seen + 1, drop frame from the flag
-/// (30 + DF = 29.97, 60 + DF = 59.94).
-pub fn rate_of(max_frame: u32, drop: bool) -> String {
-    match (max_frame + 1, drop) {
-        (30, true) => "29.97 DF".into(),
-        (60, true) => "59.94 DF".into(),
-        (n, _) => n.to_string(),
     }
 }
 
@@ -473,7 +349,7 @@ mod tests {
 
     #[test]
     fn frames_start_on_the_second_and_the_same_level() {
-        // integer rates: the sample at a second boundary opens frame 00 bit 0, at the word's opening level
+        // The integer rates: the sample at a second boundary opens frame 00 bit 0, at the opening level of the word.
         for rate in RATES.iter().filter(|r| !r.drop) {
             let mut g = Ltc::new(*rate, 48000);
             let at = 48000 * 3723; // 01:02:03
@@ -513,7 +389,7 @@ mod tests {
                 assert!(got.iter().any(|t| t == "14:00:00:00")); // a tenth minute keeps 00
             }
         }
-        // and a dropped minute: 00:00:59:29 → 00:01:00:02
+        // A minute with dropped labels: 00:00:59:29 → 00:01:00:02.
         let df = RATES[2];
         let mut g = Ltc::new(df, 48000);
         let start = (59.5 * 48000.0) as u64;
@@ -547,7 +423,7 @@ mod tests {
 
     #[test]
     fn transitions_per_second() {
-        // 80 cells a frame, each one or two transitions: between 80 · fps and 160 · fps a second
+        // 80 cells for each frame, each with one or two transitions: between 80 · fps and 160 · fps each second.
         for rate in RATES {
             let mut g = Ltc::new(rate, 48000);
             let mut v = vec![0.0; 48000];

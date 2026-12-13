@@ -1,117 +1,33 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * WBS POD-33 Digital Audio Reference & Precision Tone Generator
- * and ABB-1 Audio Bit Buddy / ABS-1 Bit Spitter Generator.
+ * The WBS POD-33 digital audio reference and precision tone generator in the browser: the start and the stop.
  *
- * Implements authentic Ward-Beck Systems calibration reference generators:
- * - POD-33: 100 Hz, 400 Hz, 1000 Hz (1 kHz) reference sine wave, digital silence,
- *   calibrated output levels (0 to -60 dBFS), genlock reference clock hierarchy,
- *   and stereo/left/right/inverted-phase (Ø 180°) channel routing.
- * - ABB-1 / ABS-1: AES3 Channel Status Bit Spitter, Professional vs Consumer mode,
- *   walking-1s, PRBS-15 pseudo-random sequences, and polarity stress test patterns.
+ * - POD-33: a reference sine (100 Hz … 20 kHz, or a split left / right), digital silence, calibrated output levels
+ *   (0 … −60 dBFS), and channel routing: stereo, left, right, or inverted phase (Ø 180°). BEEP and PPS gate it on the
+ *   UTC second.
+ * - The POD-33 and the ABS-1 Bit Spitter (bitbuddy-generator.ts) run at the same time ("Dual Flow Spitting"). Each makes
+ *   its own MXL / audio flow: POD-33 wbs-flow-ref-tone, Bit Spitter wbs-flow-bit-spitter.
  *
- * Supports simultaneous concurrent operation ("Dual Flow Spitting") where both
- * generators run at the same time and create independent MXL / audio flows:
- *   - POD-33: wbs-flow-ref-tone
- *   - Bit Spitter: wbs-flow-bit-spitter
+ * Why a separate file: the POD-33 is one generator. The file also re-exports the Bit Spitter and the settings, so that
+ * `pod33Gen` (index.ts) keeps its old API.
+ *
+ * Used by: index.ts (`pod33Gen`), the XTM's audio engine.
  */
 
 import type { GeneratorEngine } from '../host';
 import { hooks } from '../host';
 import { whenRunning } from './when-running';
-import { SpitterSynth } from './spitter-synth';
+import { DEFAULT_POD33_CONFIG, type Pod33Config } from './generator-configs';
+import { updateGeneratorEngineStatus } from './generator-status';
 
-/** The looped file the Bit Spitter plays (pattern 'file'), decoded by the page. */
-let spitterFile: { l: Float32Array; r: Float32Array; rate: number } | null = null;
-export function setSpitterFile(f: { l: Float32Array; r: Float32Array; rate: number } | null): void { spitterFile = f; }
-
-export interface Pod33Config {
-  freq: number;            // 100, 400, 1000, 0 (silence)
-  /** Split tone: the right channel's own frequency (e.g. 1 kHz left / 4 kHz right); null = same as left. */
-  freqR?: number | null;
-  /** Beeps per second (1, 2, 3, 4: a beep every 1/1, 1/2, 1/3, 1/4 s); 0 / absent = steady tone. */
-  beep?: number;
-  /** Beep the left channel only (the right stays steady): a stereo ident. */
-  beepLeft?: boolean;
-  /** Pulses per second (1, 2, 10): a 10 ms burst of a 400 Hz square on each tick of the UTC second; 0 / absent = none. */
-  pps?: number;
-  levelDb: number;         // 0, -6, -12, -14, -18, -20, -24, -40, -50, -60, -100 (off)
-  refClock: 'video' | 'aes' | 'int48' | 'int96';
-  channelMode: 'stereo' | 'left' | 'right' | 'invert';
-}
-
-export interface BitBuddyConfig {
-  /** Source: tone, noise, test patterns or a looped WAV / MP3 file. */
-  pattern: 'sweep' | 'sweepdown' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
-  sampleRate: 48000 | 44100 | 32000 | 96000;
-  proMode: boolean;            // true = Professional AES3, false = Consumer S/PDIF
-  audioData: 'audio' | 'data'; // PCM audio or non-audio bitstream
-  /* ABS-1 Bit Spitter front panel (abs1v103.asm PROCESS) */
-  level: 0 | -12 | -20 | null; // AUDIO LEVEL lamps: 0 / -12 / -20 dBFS, null = OFF
-  tone: 1000 | 400;            // TONE: 1KHz / 400Hz
-  ext: boolean;                // SAMPLE RATE stepped to EXT (lock to an AES reference)
-  cycle: boolean;              // CHB CYCLE: channel B on/off every ~0.5 s
-  invert: boolean;             // CHB INVERT: channel B out of phase
-  bOff: boolean;               // CHB OFF: channel B muted
-  invalid: boolean;            // INVALID: validity bit set on the AES stream
-  /** A fault on the AES3 line (what the receiver hears). */
-  fault: 'clean' | 'noise' | 'badeq' | 'jitter' | 'drop' | 'slip' | 'biphase' | 'noclock';
-  /** The looped file's name (pattern 'file'). */
-  fileName?: string;
-}
-
-export const DEFAULT_POD33_CONFIG: Pod33Config = {
-  freq: 1000,
-  levelDb: -18, // Ward-Beck EBU Standard 0 VU Calibration
-  refClock: 'int48',
-  channelMode: 'stereo'
-};
-
-export const DEFAULT_BITBUDDY_CONFIG: BitBuddyConfig = {
-  pattern: 'sweep',
-  sampleRate: 48000,
-  proMode: true,
-  audioData: 'audio',
-  level: -20,
-  tone: 1000,
-  ext: false,
-  cycle: false,
-  invert: false,
-  bOff: false,
-  invalid: false,
-  fault: 'clean',
-};
-
-function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
-  const hasPod33 = !!(engine as any).pod33Node;
-  const hasBitBuddy = !!(engine as any).bitBuddyNode;
-
-  if (hasPod33 && hasBitBuddy) {
-    engine.sourceType = 'test';
-    engine.onStatusChange?.({
-      type: 'test',
-      label: `POD-33 Tone & ABS-1 Bit Spitter (Dual Concurrent Flows Active)`
-    });
-  } else if (hasPod33) {
-    engine.sourceType = 'test';
-    const cfg = (engine as any).pod33Node?.config || DEFAULT_POD33_CONFIG;
-    engine.onStatusChange?.({
-      type: 'test',
-      label: `POD-33 Tone (${cfg.freq}Hz @ ${cfg.levelDb}dBFS ${cfg.channelMode.toUpperCase()})`
-    });
-  } else if (hasBitBuddy) {
-    engine.sourceType = 'test';
-    const cfg = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
-    engine.onStatusChange?.({
-      type: 'test',
-      label: `ABS-1 Bit Spitter (${cfg.pattern.toUpperCase()} · ${cfg.proMode ? 'PRO' : 'CONS'})`
-    });
-  }
-}
+export { DEFAULT_POD33_CONFIG, DEFAULT_BITBUDDY_CONFIG, type Pod33Config, type BitBuddyConfig } from './generator-configs';
+export { setSpitterFile, startBitBuddyGenerator, stopBitBuddyGenerator } from './bitbuddy-generator';
 
 /**
- * Start the POD-33 Digital Audio Reference & Precision Tone Generator
- * (Allows concurrent operation with Bit Spitter)
+ * Starts the POD-33 tone with `config`. It stops a POD-33 that plays, and leaves the Bit Spitter as it is.
+ *
+ * Why: the Web Router starts the POD-33 when a REF plays. Before the first click, the start waits until the
+ * AudioContext runs (when-running.ts).
  */
 export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config = DEFAULT_POD33_CONFIG): void {
   hooks.resumeAudio(engine.ctx);
@@ -120,9 +36,9 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
   const ctx = engine.ctx;
   if (!ctx || !bus) return;
 
-  // Stop previous POD-33 node if running without disrupting Bit Buddy
+  // Stop the POD-33 node that plays. Do not stop the Bit Buddy.
   stopPod33Generator(engine, false);
-  // A generator replaces an MXL flow feed (it cannot mix with it)
+  // A generator replaces an MXL flow feed (it cannot mix with it).
   if (engine.mxlFeed) { engine.mxlFeed.stop(); engine.mxlFeed = null; }
 
   engine.sourceType = 'test';
@@ -144,7 +60,7 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
     if (config.channelMode === 'left') {
       rightMul = 0.0;
     } else if (config.channelMode === 'invert') {
-      rightMul = -lin; // Exactly 180° out of phase
+      rightMul = -lin; // Exactly 180° out of phase.
     }
 
     leftGain.gain.value = leftMul;
@@ -153,7 +69,7 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
     osc.connect(leftGain);
     leftGain.connect(merger, 0, 0);
 
-    // Split tone: the right channel runs its own oscillator
+    // Split tone: the right channel has its own oscillator.
     let oscR: OscillatorNode | null = null;
     if (config.freqR && config.freqR !== config.freq) {
       oscR = ctx.createOscillator();
@@ -168,7 +84,7 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
     outGain.gain.value = 1.0;
     merger.connect(outGain);
 
-    // Beep: the tone on for half of each 1/n s, on both channels or the left only
+    // Beep: the tone is on for half of each 1/n s, on both channels or on the left only.
     let beepOsc: OscillatorNode | null = null;
     if (config.beep && config.beep > 0) {
       beepOsc = ctx.createOscillator();
@@ -177,14 +93,14 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
       const depth = ctx.createGain();
       depth.gain.value = 0.5;
       beepOsc.connect(depth);
-      // On the clock: the square starts high at the next UTC second (silent until then), as the TAP counts it
+      // On the clock: the square starts high at the next UTC second (silent until then), as the Tap counts it.
       const startAt = ctx.currentTime + (1000 - (Date.now() % 1000)) / 1000;
       for (const g of config.beepLeft ? [leftGain] : [leftGain, rightGain]) {
         const gate = ctx.createGain();
         gate.gain.value = 0;
-        gate.gain.setValueAtTime(0.5, startAt); // 0.5 ± 0.5 = on / off
+        gate.gain.setValueAtTime(0.5, startAt); // 0.5 ± 0.5 = on / off.
         depth.connect(gate.gain);
-        // re-route the channel through its gate
+        // Send the channel through its gate.
         g.disconnect();
         g.connect(gate);
         gate.connect(merger, 0, g === leftGain ? 0 : 1);
@@ -199,7 +115,7 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
     (engine as any).testOsc = osc;
     (engine as any).testGain = merger;
   } else {
-    // Calibrated digital silence
+    // Calibrated digital silence.
     const silenceGain = ctx.createGain();
     silenceGain.gain.value = 0.0;
     silenceGain.connect(bus);
@@ -210,7 +126,9 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
 }
 
 /**
- * Stop the POD-33 Generator (leaves Bit Spitter running undisturbed)
+ * Stops the POD-33 tone. The Bit Spitter continues. With `notify`, the status line changes.
+ *
+ * Why: a REF that stops, and each new start (it stops the old nodes first).
  */
 export function stopPod33Generator(engine: GeneratorEngine, notify = true): void {
   delete (engine as any)._pendingGen?.pod33;
@@ -234,77 +152,6 @@ export function stopPod33Generator(engine: GeneratorEngine, notify = true): void
   }
   if ((engine as any).testOsc === node?.osc) {
     (engine as any).testOsc = null;
-  }
-  if (notify) updateGeneratorEngineStatus(engine);
-}
-
-/**
- * Start the ABB-1 Audio Bit Buddy / ABS-1 Bit Spitter Generator
- * (Allows concurrent operation with POD-33)
- */
-export function startBitBuddyGenerator(engine: GeneratorEngine, config: BitBuddyConfig = DEFAULT_BITBUDDY_CONFIG): void {
-  hooks.resumeAudio(engine.ctx);
-  if (whenRunning(engine, 'bitbuddy', () => startBitBuddyGenerator(engine, config))) return;
-  const bus = hooks.ensureAudioGraph(engine);
-  const ctx = engine.ctx;
-  if (!ctx || !bus) return;
-
-  // Stop previous Bit Buddy node if running without disrupting POD-33
-  stopBitBuddyGenerator(engine, false);
-  if (engine.mxlFeed) { engine.mxlFeed.stop(); engine.mxlFeed = null; }
-
-  engine.sourceType = 'test';
-  engine.testType = `bitbuddy_${config.pattern}`;
-
-  // Everything (source, channel B, the line fault) is made sample by sample in
-  // SpitterSynth, the same code the TAP runs in Rust.
-  const synth = new SpitterSynth({
-    pattern: config.pattern, level: config.level, tone: config.tone, cycle: config.cycle, invert: config.invert,
-    bOff: config.bOff, muted: config.ext, fault: config.fault ?? 'clean', file: spitterFile,
-  }, ctx.sampleRate);
-  const proc = ctx.createScriptProcessor(2048, 0, 2);
-  proc.onaudioprocess = (e) => {
-    const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
-    for (let i = 0; i < l.length; i++) { const [a, b] = synth.next(); l[i] = a; r[i] = b; }
-  };
-  const merger = proc;
-  const masterGain = ctx.createGain();
-  masterGain.gain.value = 0.5;
-  const extras: AudioScheduledSourceNode[] = [];
-  const sourceNode: OscillatorNode | AudioBufferSourceNode | null = null;
-  merger.connect(masterGain);
-  masterGain.connect(bus);
-
-  (engine as any).bitBuddyNode = { source: sourceNode, extras, merger, masterGain, config };
-  if (!(engine as any).pod33Node) {
-    (engine as any).testOsc = sourceNode;
-    (engine as any).testGain = masterGain;
-  }
-
-  updateGeneratorEngineStatus(engine);
-}
-
-/**
- * Stop the Bit Buddy Generator (leaves POD-33 running undisturbed)
- */
-export function stopBitBuddyGenerator(engine: GeneratorEngine, notify = true): void {
-  delete (engine as any)._pendingGen?.bitbuddy;
-  const node = (engine as any).bitBuddyNode;
-  if (node) {
-    if (node.source) {
-      try { node.source.stop(); } catch (_) {}
-      try { node.source.disconnect(); } catch (_) {}
-    }
-    for (const x of node.extras || []) {
-      try { x.stop(); } catch (_) {}
-    }
-    if (node.masterGain) {
-      try { node.masterGain.disconnect(); } catch (_) {}
-    }
-    if (node.merger) {
-      try { node.merger.onaudioprocess = null; node.merger.disconnect(); } catch (_) {}
-    }
-    (engine as any).bitBuddyNode = null;
   }
   if (notify) updateGeneratorEngineStatus(engine);
 }
