@@ -21,9 +21,10 @@ import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
+import { tapBase } from '../../../src/core/tap-base';
 
 /** The Tap's address. Why: the SET talks to the Tap. */
-const TAP = 'http://localhost:8467';
+const TAP = tapBase();
 /** The flow sizes of the SET (channels). Why: one tab and one flow for each size, the same as the Tap's SIZES. */
 export const SPITTER_SIZES = [1, 2, 4, 8, 16] as const;
 /** One flow size. Why: the selected tab. */

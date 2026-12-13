@@ -28,9 +28,10 @@ import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { chinClick, chinHtml } from '../../../src/modules/masking-tape';
 import { panelHtml, installKnobDefs } from '../../../src/modules/insert-rack';
 import { POD_KNOBS, POD_PANEL, podSettings, podTapes, type PodKnob } from './pod33-panel';
+import { tapBase } from '../../../src/core/tap-base';
 
 /** The Tap's address. Why: the CBC tools and the POST helper call the Tap. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 
 /** The CBC / Radio-Canada MXL test containers, reached through the Tap (/api/cbc/*): [key, label, port]. Why: the service lamps and links. */
 const CBC_SERVICES: [string, string, number][] = [

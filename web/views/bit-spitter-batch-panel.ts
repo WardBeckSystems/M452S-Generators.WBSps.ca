@@ -15,9 +15,10 @@
 import { quads, type QuadGroup } from './quads';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
+import { tapBase } from '../../../src/core/tap-base';
 
 /** The Tap's address. Why: the BATCH talks to the Tap. */
-const TAP = 'http://localhost:8467';
+const TAP = tapBase();
 
 /** One batch flow, as GET /api/batch gives it. Why: the type of the reply. */
 interface BatchFlow { flow_id: string; name: string; channels: number; sample_rate: number; ptime_ms: number; running: boolean; error?: string | null }

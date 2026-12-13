@@ -24,9 +24,10 @@
 
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
+import { tapBase } from '../../../src/core/tap-base';
 
 /** The Tap's address. Why: the panel talks to the Tap. */
-const TAP = 'http://localhost:8467';
+const TAP = tapBase();
 /** The id of the arpeggio's flow and transmitter. Why: TX and the meters find it. */
 const TX_ID = 'wbs-flow-bit-spitter-arp';
 /** The steps of the song (4 bars of sixteenths). Why: the same as the Tap's STEPS. */
