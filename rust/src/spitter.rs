@@ -29,7 +29,7 @@ pub struct SpitterFile {
 /// Why: the Tap makes a `SpitterSynth` from these settings for each pair.
 #[derive(Clone)]
 pub struct SpitterParams {
-    /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax | file
+    /// sweep (rising) | sweepdown (falling) | sweeplin (linear) | tone | pink | white | brown | walk1s | prbs | minmax | file
     pub pattern: String,
     /// dBFS; None = OFF.
     pub level: Option<f64>,
@@ -43,6 +43,35 @@ pub struct SpitterParams {
     /// clean | noise | badeq | jitter | drop | slip | biphase | noclock
     pub fault: String,
     pub file: Option<SpitterFile>,
+    /// The linear sweep's START and STOP (Hz) and TIME (s): `sweeplin` only (XTM.WBSps.ca#145, the M412 mode).
+    /// STOP under START sweeps down.
+    pub lin: LinSweep,
+}
+
+/// The linear sweep's START, STOP (Hz) and TIME (s).
+///
+/// Why: a linear sweep spends the same time in every hertz, for a few high frequency response measurements
+/// (DSP Modules Audit 2026-12-13, 2026|59, item 3.8; the M412 Selectable Frequency Oscillator's sweep mode).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LinSweep {
+    pub start_hz: f64,
+    pub stop_hz: f64,
+    pub time_s: f64,
+}
+
+impl Default for LinSweep {
+    /// 20 Hz → 20 kHz in SWEEP_S. Why: the same band and period as the log sweep.
+    fn default() -> Self {
+        LinSweep { start_hz: 20.0, stop_hz: 20000.0, time_s: SWEEP_S }
+    }
+}
+
+impl LinSweep {
+    /// Gives the frequency at `t` seconds (the sweep repeats each TIME). Why: f rises by the same hertz each second.
+    pub fn freq(&self, t: f64) -> f64 {
+        let time = self.time_s.max(0.1);
+        self.start_hz + (self.stop_hz - self.start_hz) * ((t % time) / time)
+    }
 }
 
 impl Default for SpitterParams {
@@ -50,7 +79,7 @@ impl Default for SpitterParams {
     fn default() -> Self {
         SpitterParams {
             pattern: "sweep".into(), level: Some(-20.0), tone: 1000.0, cycle: false, invert: false,
-            b_off: false, muted: false, fault: "clean".into(), file: None,
+            b_off: false, muted: false, fault: "clean".into(), file: None, lin: LinSweep::default(),
         }
     }
 }
@@ -117,6 +146,13 @@ impl SpitterSynth {
                 let t = (self.t as f64 / sr) % SWEEP_S;
                 let up = if self.p.pattern == "sweep" { t / SWEEP_S } else { 1.0 - t / SWEEP_S };
                 let f = 20.0 * 1000f64.powf(up);
+                let v = amp * self.phase.sin();
+                self.phase = (self.phase + TWO_PI * f / sr) % TWO_PI;
+                v
+            }
+            "sweeplin" => {
+                // START → STOP, linear: the same hertz added each second (XTM.WBSps.ca#145).
+                let f = self.p.lin.freq(self.t as f64 / sr);
                 let v = amp * self.phase.sin();
                 self.phase = (self.phase + TWO_PI * f / sr) % TWO_PI;
                 v
@@ -329,6 +365,59 @@ mod tests {
         for _ in 0..(48000 * 9 + 38400) { s.next(); }
         let lo = count(4800, &mut s);
         assert!(hi > 1000 && lo < 20, "hi {hi} lo {lo}");
+    }
+
+    /// The zero crossings in each 100 ms window of `secs` seconds. Why: a sine of f Hz crosses zero 2f times a second.
+    fn crossings(s: &mut SpitterSynth, secs: usize) -> Vec<f64> {
+        let mut out = Vec::new();
+        let mut last = 0.0;
+        for _ in 0..secs * 10 {
+            let mut z = 0;
+            for _ in 0..4800 {
+                let (l, _) = s.next();
+                if (l >= 0.0) != (last >= 0.0) { z += 1; }
+                last = l;
+            }
+            out.push(z as f64);
+        }
+        out
+    }
+
+    #[test]
+    fn sweeplin_zero_crossing_rate_rises_linearly() {
+        // The done-when of XTM.WBSps.ca#145: 20 Hz → 20 kHz in 10 s. The crossings per 100 ms window go up by the
+        // same step each window (a straight line), against the log sweep, whose steps grow.
+        let mut s = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
+        let z = crossings(&mut s, 10);
+        // The fit: n window, expected 2 × mean frequency of the window × 0.1 s.
+        let lin = LinSweep::default();
+        for (n, got) in z.iter().enumerate() {
+            let want = 2.0 * lin.freq((n as f64 + 0.5) * 0.1) * 0.1;
+            assert!((got - want).abs() <= 2.0 + want * 0.005, "window {n}: {got} crossings, want {want}");
+        }
+        // Equal steps: the second difference is near zero all the way (a log sweep's is not).
+        let steps: Vec<f64> = z.windows(2).map(|w| w[1] - w[0]).collect();
+        let mean = steps.iter().sum::<f64>() / steps.len() as f64;
+        assert!((mean - 39.96).abs() < 0.5, "the step per window {mean} (1998 Hz/s × 0.1 s × 2 crossings × 0.1 s)");
+        assert!(steps.iter().all(|d| (d - mean).abs() <= 4.0), "linear: every step about {mean}: {steps:?}");
+        let mut log = SpitterSynth::new(SpitterParams { level: Some(-20.0), ..Default::default() }, 48000.0);
+        let zl = crossings(&mut log, 10);
+        let (first, last) = (zl[2] - zl[1], zl[98] - zl[97]);
+        assert!(last > 20.0 * first.max(1.0), "the log sweep's steps grow ({first} then {last}): the lin sweep is not the log one");
+    }
+
+    #[test]
+    fn sweeplin_start_stop_time() {
+        // START 1 kHz, STOP 2 kHz, TIME 1 s: 200 crossings in the first 100 ms (about 1.05 kHz), about 390 in the last;
+        // then it starts again. STOP under START sweeps down.
+        let lin = LinSweep { start_hz: 1000.0, stop_hz: 2000.0, time_s: 1.0 };
+        let mut s = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(0.0), lin, ..Default::default() }, 48000.0);
+        let z = crossings(&mut s, 2);
+        assert!((z[0] - 210.0).abs() <= 3.0 && (z[9] - 390.0).abs() <= 3.0 && (z[10] - 210.0).abs() <= 3.0, "{z:?}");
+        let down = LinSweep { start_hz: 2000.0, stop_hz: 1000.0, time_s: 1.0 };
+        let mut s = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(0.0), lin: down, ..Default::default() }, 48000.0);
+        let z = crossings(&mut s, 1);
+        assert!((z[0] - 390.0).abs() <= 3.0 && (z[9] - 210.0).abs() <= 3.0, "{z:?}");
     }
 
     #[test]

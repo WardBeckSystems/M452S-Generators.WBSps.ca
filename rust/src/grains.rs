@@ -37,7 +37,7 @@ impl SplitMix {
 /// to each Test Signals `channels` file).
 ///
 /// Why: the Tap's Test Signals send these grains. `signal_type` is sine_1000, sine_400, sine_100, silence, pink_noise,
-/// sweep or bitbuddy; another value gives sine_1000. The result has `num_frames` × 8 bytes.
+/// sweep, sweep_lin (linear, XTM.WBSps.ca#145) or bitbuddy; another value gives sine_1000. The result has `num_frames` × 8 bytes.
 pub fn synthesize_test_signal_buffer(signal_type: &str, num_frames: usize, sample_rate: u32) -> Vec<u8> {
     let sr = sample_rate as f64;
     let mut out: Vec<u8> = Vec::with_capacity(num_frames * 8);
@@ -88,6 +88,16 @@ pub fn synthesize_test_signal_buffer(signal_type: &str, num_frames: usize, sampl
                 push(amp * phase.sin());
             }
         }
+        "sweep_lin" => {
+            // 20 Hz → 20 kHz, linear over the buffer: phase = 2π (f0 t + (f1 − f0) t² / 2T)
+            let (f0, f1) = (20.0f64, 20000.0f64);
+            let duration = num_frames as f64 / sr;
+            for i in 0..num_frames {
+                let t = i as f64 / sr;
+                let phase = 2.0 * std::f64::consts::PI * (f0 * t + (f1 - f0) * t * t / (2.0 * duration));
+                push(0.1 * phase.sin());
+            }
+        }
         "bitbuddy" => {
             let amp = 0.1;
             let mut lfsr: u32 = 0x7ACE;
@@ -108,8 +118,18 @@ mod tests {
 
     #[test]
     fn grains_are_stereo_f32() {
-        for t in ["sine_1000", "sine_400", "sine_100", "silence", "pink_noise", "sweep", "bitbuddy", "master"] {
+        for t in ["sine_1000", "sine_400", "sine_100", "silence", "pink_noise", "sweep", "sweep_lin", "bitbuddy", "master"] {
             assert_eq!(synthesize_test_signal_buffer(t, 64, 48000).len(), 64 * 8, "{}", t);
         }
+    }
+
+    #[test]
+    fn sweep_lin_crossings_rise_linearly() {
+        // One second, 20 Hz → 20 kHz: the crossings in the 10 windows of 100 ms rise by the same step (about 400).
+        let b = synthesize_test_signal_buffer("sweep_lin", 48000, 48000);
+        let l: Vec<f32> = b.chunks(8).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let z: Vec<f64> = l.chunks(4800).map(|w| w.windows(2).filter(|p| (p[0] >= 0.0) != (p[1] >= 0.0)).count() as f64).collect();
+        let steps: Vec<f64> = z.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(steps.iter().all(|d| (d - 399.6).abs() < 4.0), "{z:?}");
     }
 }

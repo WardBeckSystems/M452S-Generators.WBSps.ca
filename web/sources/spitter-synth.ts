@@ -10,7 +10,7 @@
  */
 
 /** The SOURCE of a pair. Why: the same names as the Tap's API. */
-export type SpitterPattern = 'sweep' | 'sweepdown' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
+export type SpitterPattern = 'sweep' | 'sweepdown' | 'sweeplin' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
 /** The LINE FAULT of a pair. Why: the same names as the Tap's API. */
 export type SpitterFault = 'clean' | 'noise' | 'badeq' | 'jitter' | 'drop' | 'slip' | 'biphase' | 'noclock';
 
@@ -26,6 +26,17 @@ export interface SpitterParams {
   fault: SpitterFault;
   /** The looped file, 48 kHz (any rate: `rate`). */
   file?: { l: Float32Array; r: Float32Array; rate: number } | null;
+  /** The linear sweep's START, STOP (Hz) and TIME (s), `sweeplin` only (XTM.WBSps.ca#145); unset: 20 Hz → 20 kHz in SWEEP_S. */
+  lin?: LinSweep;
+}
+
+/** The linear sweep's START and STOP (Hz) and TIME (s); STOP under START sweeps down. The Tap's LinSweep. */
+export interface LinSweep { startHz: number; stopHz: number; timeS: number }
+
+/** Gives the linear sweep's frequency at `t` s (it repeats each TIME). Why: the same hertz added each second (Rust LinSweep::freq). */
+export function linSweepHz(l: LinSweep, t: number): number {
+  const time = Math.max(0.1, l.timeS);
+  return l.startHz + (l.stopHz - l.startHz) * ((t % time) / time);
 }
 
 /** 2π. Why: each phase step. */
@@ -83,6 +94,11 @@ export class SpitterSynth {
         const up = p.pattern === 'sweep' ? t / SWEEP_S : 1 - t / SWEEP_S;
         v = amp * Math.sin(this.phase);
         this.phase = (this.phase + TWO_PI * 20 * Math.pow(1000, up) / sr) % TWO_PI;
+        break;
+      }
+      case 'sweeplin': { // START → STOP, linear (XTM.WBSps.ca#145, the M412 sweep mode).
+        v = amp * Math.sin(this.phase);
+        this.phase = (this.phase + TWO_PI * linSweepHz(p.lin ?? { startHz: 20, stopHz: 20000, timeS: SWEEP_S }, this.t / sr) / sr) % TWO_PI;
         break;
       }
       case 'white':

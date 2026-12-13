@@ -237,10 +237,10 @@ export class BitSetPanel {
       const extLock = b.ext && r.extRefLocked;
       const chB = b.bOff ? 'B off' : [b.invert && 'B Ø 180°', b.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
       const lvl = b.level === null ? 'OFF' : `${b.level} dBFS`;
-      const names: Record<string, string> = { sweep: 'sweep 20 Hz–20 kHz', sweepdown: 'sweep 20 kHz–20 Hz', pink: 'pink noise', white: 'white noise', brown: 'brown noise', walk1s: 'walking 1s', prbs: 'PRBS-15', minmax: 'min/max' };
+      const names: Record<string, string> = { sweep: 'sweep 20 Hz–20 kHz', sweepdown: 'sweep 20 kHz–20 Hz', sweeplin: 'linear sweep 20 Hz–20 kHz', pink: 'pink noise', white: 'white noise', brown: 'brown noise', walk1s: 'walking 1s', prbs: 'PRBS-15', minmax: 'min/max' };
       const sig = b.pattern === 'tone' ? `${b.tone === 1000 ? '1 kHz' : '400 Hz'} @ ${lvl}`
         : b.pattern === 'file' ? `${b.fileName ?? 'file'} @ ${lvl}`
-        : ['sweep', 'sweepdown', 'pink', 'white', 'brown'].includes(b.pattern) ? `${names[b.pattern]} @ ${lvl}` : names[b.pattern] ?? b.pattern;
+        : ['sweep', 'sweepdown', 'sweeplin', 'pink', 'white', 'brown'].includes(b.pattern) ? `${names[b.pattern]} @ ${lvl}` : names[b.pattern] ?? b.pattern;
       const fault = b.fault && b.fault !== 'clean' ? ` · line: ${b.fault}` : '';
       st.textContent = this.loading ? this.loading : !on ? ''
         : b.ext && !extLock ? 'EXT: no AES reference, output muted. Start the POD-33 at 48 kHz to lock.'

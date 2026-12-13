@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The built-in Test Generator source for tests and calibration ('sine1k', 'sine400', 'pink', 'sweep').
+ * The built-in Test Generator source for tests and calibration ('sine1k', 'sine400', 'pink', 'sweep', 'sweeplin': linear, XTM.WBSps.ca#145).
  *
  * Why a separate file: the Test Generator is one source of the host's engine, apart from the POD-33 and the Bit
  * Spitter. Used by: index.ts (`testGen`), the XTM's audio engine.
@@ -38,8 +38,8 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
     engine.testOsc = startSineTone(ctx, engine.testGain, type === 'sine1k' ? 1000 : 400);
   } else if (type === 'pink') {
     engine.testOsc = startPinkNoise(ctx, engine.testGain);
-  } else if (type === 'sweep') {
-    engine.testOsc = startSweep(engine, ctx, engine.testGain);
+  } else if (type === 'sweep' || type === 'sweeplin') {
+    engine.testOsc = startSweep(engine, ctx, engine.testGain, type === 'sweeplin');
   }
 
   engine.setupAudioGraph(engine.testGain, true);

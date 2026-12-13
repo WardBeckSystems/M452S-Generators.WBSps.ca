@@ -13,6 +13,7 @@ import type { StepOpt } from '../../../src/views/xtm/lib/dot-step';
 /** The SOURCE ring (dot-step.ts): two rows on the screen, what it is and what kind. Why: the ABS-2 and the SET pairs. */
 export const SOURCES: readonly StepOpt[] = [
   ['sweep', 'Sweep up', 'Ascending: 20 Hz → 20 kHz', ['SWEEP UP', '20-20K']], ['sweepdown', 'Sweep down', 'Descending: 20 kHz → 20 Hz', ['SWEEP DN', '20K-20']],
+  ['sweeplin', 'Sweep linear', 'Linear: 20 Hz → 20 kHz, the same hertz each second', ['SWEEP LIN', '20-20K']],
   ['tone', 'Tone', undefined, ['TONE', 'SINE']],
   ['pink', 'Pink', undefined, ['PINK', 'NOISE']], ['white', 'White', undefined, ['WHITE', 'NOISE']], ['brown', 'Brown', undefined, ['BROWN', 'NOISE']],
   ['walk1s', 'Walking 1s', undefined, ['WALKING', '1S']], ['prbs', 'PRBS-15', undefined, ['PRBS-15', 'PATTERN']], ['minmax', 'Min/Max', undefined, ['MIN/MAX', 'PATTERN']],
