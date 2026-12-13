@@ -46,6 +46,10 @@ In the XTM: **ref tones**, **spitters** and **arpeggio**, in the footer's INPUTS
 | `GET` / `POST /api/aes67` | the transmitters the SET and arpeggio send on |
 | `/api/cbc/…` | the CBC / Radio-Canada pattern studio (`GeneratorsView`'s `cbcHost`; the XTM passes `null`) |
 
+With TEST MODE off (Tap SETTINGS), the Tap refuses a start of a Bit Spitter flow, the arpeggio, the batch or their
+transmitters with 409 `{"refused": "TEST MODE off"}`. The key that sent it shows the yellow dot alarm **TEST MODE**
+until the Tap's status has `refused: null` again (XTM `src/views/xtm/lib/refused-key.ts`).
+
 ## Daemon
 
 ```toml

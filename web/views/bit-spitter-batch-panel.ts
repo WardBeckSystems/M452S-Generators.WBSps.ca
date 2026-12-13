@@ -16,6 +16,7 @@ import { quads, type QuadGroup } from './quads';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
 import { tapBase } from '../../../src/core/tap-base';
+import { keyRefused, paintRefused, refusedOf } from '../../../src/views/xtm/lib/refused-key';
 
 /** The Tap's address. Why: the BATCH talks to the Tap. */
 const TAP = tapBase();
@@ -49,6 +50,8 @@ export class BitSpitterBatchPanel {
   private drawn = '';
   /** null = not asked yet, false = the Tap did not answer. */
   private tap: boolean | null = null;
+  /** The Tap's `refused` (TEST MODE off) from the last reply: undefined = not read yet. Why: paintRefused clears the key alarm when it is null. */
+  private refused: string | null | undefined;
   private stopTimer: () => void = () => {};
 
   /** Gives the HTML of the BATCH module. Why: generators-view.ts puts it in the bay. */
@@ -95,7 +98,14 @@ export class BitSpitterBatchPanel {
       if (res.ok) {
         const d = await res.json();
         if (Array.isArray(d?.flows)) this.st = { active: !!d.active, running: !!d.running, flows: d.flows };
+        this.refused = d?.refused ?? null;
         this.tap = true;
+      } else if (res.status === 409) {
+        // TEST MODE off (Tap #10): the Tap did not start the batch. The BATCH key shows the yellow dot alarm.
+        const why = refusedOf(409, await res.json().catch(() => null));
+        this.st.active = false;
+        this.tap = true;
+        if (why) keyRefused(this.boundTo?.querySelector('.rc-batch-mod'), '[data-batch-power]', why);
       } else if (res.status === 404) this.tap = false;
     } catch {
       this.tap = false;
@@ -126,6 +136,7 @@ export class BitSpitterBatchPanel {
       pwr.disabled = this.tap === false;
       pwr.title = this.tap === false ? 'Needs the TAP' : 'The batch: every flow on the network, announced on SAP';
     }
+    paintRefused(mod, this.refused);
     // If it glows it goes: a strip glows while its flow is on the wire.
     mod.querySelectorAll<HTMLElement>('[data-batch-flow]').forEach((s) => {
       const f = flows.find((x) => x.flow_id === s.dataset.batchFlow);

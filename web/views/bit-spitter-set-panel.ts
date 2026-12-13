@@ -22,6 +22,7 @@ import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
 import { tapBase } from '../../../src/core/tap-base';
+import { keyRefused, paintRefused, refusedOf } from '../../../src/views/xtm/lib/refused-key';
 
 /** The Tap's address. Why: the SET talks to the Tap. */
 const TAP = tapBase();
@@ -92,6 +93,8 @@ export class BitSpitterSetPanel {
   private txs = new Map<number, Tx>(SPITTER_SIZES.map((n) => [n, { running: false, quality: 'good' }]));
   /** null = not asked yet, false = the TAP did not answer. */
   private tap: boolean | null = null;
+  /** The Tap's `refused` (TEST MODE off) from the last poll: undefined = not read yet. Why: paintRefused clears the key alarms when it is null. */
+  private refused: string | null | undefined;
   private stopTimer: () => void = () => {};
 
   /** Gives the HTML of the SET module and an empty body for the pair modules. Why: generators-view.ts puts it in the bay. */
@@ -150,12 +153,12 @@ export class BitSpitterSetPanel {
         this.render(root);
         return;
       }
-      if (d.bssetAct === 'active') return void this.postFlow(n, { active: !this.flows.get(n)!.active });
+      if (d.bssetAct === 'active') return void this.postFlow(n, { active: !this.flows.get(n)!.active }, '[data-bsset-act="active"]');
       if (d.bssetAct === 'tx') {
         const on = !this.txs.get(n)!.running;
         // A silent flow on the network helps nobody: TX also starts the flow.
-        if (on && !this.flows.get(n)!.active) void this.postFlow(n, { active: true });
-        return void this.postTx({ flow_id: flowId(n), enabled: on });
+        if (on && !this.flows.get(n)!.active) void this.postFlow(n, { active: true }, '[data-bsset-act="active"]');
+        return void this.postTx({ flow_id: flowId(n), enabled: on }, '[data-bsset-act="tx"]');
       }
       if (d.bssetQ) {
         this.txs.get(n)!.quality = d.bssetQ as Quality;
@@ -222,13 +225,24 @@ export class BitSpitterSetPanel {
     this.paint(root);
   }
 
-  /** Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers. Why: all Tap calls. */
-  private async call(path: string, body?: unknown): Promise<any> {
+  /**
+   * Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers.
+   *
+   * - `key`: the selector of the key that sent the POST. A 409 refusal (TEST MODE off) puts the yellow dot alarm on it.
+   *
+   * Why: all Tap calls.
+   */
+  private async call(path: string, body?: unknown, key?: string): Promise<any> {
     try {
       const res = await fetch(TAP + path, body === undefined ? { cache: 'no-store' }
         : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (res.ok) { this.tap = true; return await res.json(); }
       if (res.status === 404) this.tap = false;
+      if (res.status === 409 && key) {
+        this.tap = true;
+        const why = refusedOf(409, await res.json().catch(() => null));
+        if (why) keyRefused(this.boundTo?.querySelector('.rc-bsset-panel'), key, why);
+      }
     } catch {
       this.tap = false;
     }
@@ -251,20 +265,22 @@ export class BitSpitterSetPanel {
   /** Reads all flows and transmitters, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
     const [all, tx] = await Promise.all([this.call('/api/bitspitters'), this.call('/api/aes67')]);
-    for (const s of Array.isArray(all?.spitters) ? all.spitters : []) this.takeFlow(s);
+    const list: any[] = Array.isArray(all?.spitters) ? all.spitters : [];
+    for (const s of list) this.takeFlow(s);
+    if (all) this.refused = list.find((s) => s && 'refused' in s)?.refused ?? null;
     this.takeTxs(tx);
     if (this.boundTo) this.paint(this.boundTo);
   }
 
-  /** Sends a change of flow n and keeps the reply. Why: ACTIVE and each pair key. */
-  private async postFlow(n: number, body: unknown): Promise<void> {
-    this.takeFlow(await this.call(`/api/bitspitter/${n}`, body));
+  /** Sends a change of flow n and keeps the reply (`key`: the selector of the key that sent it). Why: ACTIVE and each pair key. */
+  private async postFlow(n: number, body: unknown, key?: string): Promise<void> {
+    this.takeFlow(await this.call(`/api/bitspitter/${n}`, body, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 
-  /** Sends a change of a transmitter and keeps the reply. Why: TX and NETWORK. */
-  private async postTx(body: unknown): Promise<void> {
-    this.takeTxs(await this.call('/api/aes67', body));
+  /** Sends a change of a transmitter and keeps the reply (`key`: the selector of the key that sent it). Why: TX and NETWORK. */
+  private async postTx(body: unknown, key?: string): Promise<void> {
+    this.takeTxs(await this.call('/api/aes67', body, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 
@@ -300,6 +316,8 @@ export class BitSpitterSetPanel {
     };
     btn('active', f.active, 'ACTIVE', 'ACTIVATE');
     btn('tx', tx.running, 'ON AIR', 'TRANSMIT');
+    // TEST MODE (Tap #10): the refused keys keep their yellow alarm until the Tap refuses nothing.
+    paintRefused(panel, this.refused);
     // On the wire: where it goes and what the network did to it (only what happened).
     const w = panel.querySelector('#bssetWire');
     if (w) {

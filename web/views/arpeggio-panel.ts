@@ -25,6 +25,7 @@
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { tapBase } from '../../../src/core/tap-base';
+import { keyRefused, paintRefused, refusedOf } from '../../../src/views/xtm/lib/refused-key';
 
 /** The Tap's address. Why: the panel talks to the Tap. */
 const TAP = tapBase();
@@ -198,12 +199,24 @@ export class ArpeggioPanel {
     ];
   }
 
-  /** Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers. Why: all Tap calls. */
-  private async call(path: string, body?: unknown): Promise<any> {
+  /**
+   * Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers.
+   *
+   * - `key`: the selector of the key that sent the POST. A 409 refusal (TEST MODE off) puts the yellow dot alarm on
+   *   it and gives null.
+   *
+   * Why: all Tap calls.
+   */
+  private async call(path: string, body?: unknown, key?: string): Promise<any> {
     try {
       const r = await fetch(`${TAP}${path}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json();
       this.tap = true;
+      const why = refusedOf(r.status, d);
+      if (why) {
+        if (key) keyRefused(this.boundTo?.querySelector('.rc-arp-panel'), key, why);
+        return null;
+      }
       return d;
     } catch {
       this.tap = false;
@@ -232,9 +245,9 @@ export class ArpeggioPanel {
     this.paint();
   }
 
-  /** Sends a change of the song and keeps the reply. Why: each key and roll click. */
-  private async post(body: unknown): Promise<void> {
-    const d = await this.call('/api/arpeggio', body);
+  /** Sends a change of the song and keeps the reply (`key`: the selector of the key that sent it). Why: each key and roll click. */
+  private async post(body: unknown, key?: string): Promise<void> {
+    const d = await this.call('/api/arpeggio', body, key);
     if (d?.error) { this.status(d.error); return; }
     this.take(d);
     this.paint();
@@ -265,12 +278,12 @@ export class ArpeggioPanel {
     if (d.arpTune) return void this.post({ tracks: this.only({ tune_hz: +d.arpTune }) });
     if (d.arpDecay) return void this.post({ tracks: this.only({ decay_ms: +d.arpDecay }) });
     switch (d.arp) {
-      case 'play': return void this.post({ active: !s.active });
+      case 'play': return void this.post({ active: !s.active }, '[data-arp="play"]');
       case 'tx': {
         const on = !this.tx;
         // Silence on the network helps nobody: TX also plays the song.
-        if (on && !s.active) void this.post({ active: true });
-        void this.call('/api/aes67', { flow_id: TX_ID, enabled: on }).then((x) => { this.takeTx(x); this.paint(); });
+        if (on && !s.active) void this.post({ active: true }, '[data-arp="play"]');
+        void this.call('/api/aes67', { flow_id: TX_ID, enabled: on }, '[data-arp="tx"]').then((x) => { this.takeTx(x); this.paint(); });
         return;
       }
       case 'slower': return void this.post({ bpm: Math.max(40, s.bpm - 4) });
@@ -352,6 +365,8 @@ export class ArpeggioPanel {
     };
     set('[data-arp="play"]', s.active, 'PLAY');
     set('[data-arp="tx"]', this.tx, 'TRANSMIT');
+    // TEST MODE (Tap #10): the refused keys keep their yellow alarm until the Tap refuses nothing.
+    paintRefused(panel, (s as { refused?: string | null }).refused ?? null);
     panel.querySelector('#arpBpm')!.textContent = `${Math.round(s.bpm)} BPM`;
     panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((b) => b.classList.toggle('active', +b.dataset.arpLen! === this.len));
     // Each channel module: its name, voice, level, a drum's TUNE and DECAY (a tone has none: the rows are removed).
