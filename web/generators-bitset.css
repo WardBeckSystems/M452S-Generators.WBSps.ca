@@ -113,6 +113,8 @@ body .rc-pod-panel.wbs-rack {
 
 /* Spitters in quadrants: the kit's .wbs-quads (XTM css/components/wbs-modules.css) on the one row pitch */
 .rc-spitters-bay .wbs-mod { --wbs-mod-w: 200px; }
+/* one column (user, 2026-12-13: "use the vertical space"): the four quadrants stack top to bottom, TL TR BL BR */
+.rc-spitters-bay .rc-quads { grid-template-columns: minmax(0, 1fr); }
 /* BATCH: the name is the key, then a strip per flow (block, format); a strip glows while it transmits */
 .rc-spitters-bay .rc-batch-mod { --wbs-mod-w: 250px; --wbs-mod-max: 280px; }
 .rc-batch-mod .rc-batch-strips { flex: none; }
