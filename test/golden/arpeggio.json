@@ -1,0 +1,65 @@
+{
+  "view": "arpeggio",
+  "modules": [
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 15,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 0,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 11,
+      "lit": [],
+      "dm": []
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "view": "reftones",
+  "modules": [
+    {
+      "model": "POD-33",
+      "keys": 2,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "POD-33",
+      "keys": 2,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "POD-33",
+      "keys": 2,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "POD-33",
+      "keys": 2,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "",
+      "keys": 0,
+      "lit": [],
+      "dm": []
+    }
+  ]
+}
