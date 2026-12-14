@@ -27,6 +27,7 @@ import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { chinClick, chinHtml } from '../../../src/modules/masking-tape';
 import { panelHtml, installKnobDefs } from '../../../src/modules/insert-rack';
+import { knobDrag, wheelNotches } from '../../../src/modules/knob-drag';
 import { POD_KNOBS, POD_PANEL, podSettings, podTapes, type PodKnob } from './pod33-panel';
 import { tapBase } from '../../../src/core/tap-base';
 
@@ -494,7 +495,7 @@ ${this.arp.html()}
     }
   }
 
-  /** Connects the REF knobs: a drag up / down moves one position for each 14 px; the wheel or the arrow keys move one position. Why: the knobs work by mouse, finger and keyboard. */
+  /** Connects the REF knobs by the drag law (src/modules/knob-drag.ts): a drag up / down moves one position for each 24 px; the wheel or the arrow keys move one position. Why: the knobs work by mouse, finger and keyboard. */
   private attachKnobs(root: HTMLElement): void {
     const knobAt = (e: Event) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.ir-pknob[data-ir-mod^="POD"]');
@@ -502,22 +503,16 @@ ${this.arp.html()}
     };
     const now = (el: HTMLElement) => +(el.getAttribute('aria-valuenow') ?? 0);
     root.addEventListener('pointerdown', (e) => {
-      const el = knobAt(e);
-      if (!el) return;
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      const y0 = e.clientY, start = now(el);
-      const move = (m: PointerEvent) => this.turnPod(el, start + (y0 - m.clientY) / 14);
-      el.addEventListener('pointermove', move);
-      const up = () => el.removeEventListener('pointermove', move);
-      el.addEventListener('pointerup', up, { once: true });
-      el.addEventListener('pointercancel', up, { once: true });
+      const el = knobAt(e), k = el && POD_KNOBS.find((x) => x.key === el.dataset.irKey);
+      if (!el || !k || e.button > 0) return;
+      knobDrag(e, el, { steps: k.legends.length, from: now(el), to: (i) => this.turnPod(el, i) });
     });
     root.addEventListener('wheel', (e) => {
       const el = knobAt(e);
       if (!el) return;
       e.preventDefault();
-      this.turnPod(el, now(el) + (e.deltaY < 0 ? 1 : -1));
+      const d = wheelNotches(e);
+      if (d) this.turnPod(el, now(el) + d);
     }, { passive: false });
     root.addEventListener('keydown', (e) => {
       const el = knobAt(e), d = ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
