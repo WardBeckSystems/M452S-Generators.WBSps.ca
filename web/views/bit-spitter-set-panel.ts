@@ -17,7 +17,7 @@
 
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
-import { quads, spitterMeter, strip, type QuadGroup } from './quads';
+import { quads, spitterMeter, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
@@ -54,19 +54,19 @@ interface Tx { running: boolean; quality: Quality; multicast_ip?: string; impair
 
 /** One key: [value, label, title?, screen rows?]. Why: a short name. */
 type Opt = StepOpt;
-/** One group of a pair module: its title, the pair field that it sets, its keys, and whether it is a ring. Why: COLS. */
-interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[]; step?: boolean }
+/** One group of a pair module: its title, the pair field that it sets, its states, and whether its screen has two rows. Why: COLS. */
+interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[]; two?: boolean }
 
 export { SOURCES, FAULTS } from './spitter-options';
 import { SOURCES, FAULTS } from './spitter-options';
 
 /** The groups of a pair module. Why: the HTML, the clicks, the paint and the API card read them. */
 const COLS: Col[] = [
-  { title: 'SOURCE', key: 'pattern', step: true, opts: SOURCES },
-  { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
+  { title: 'SOURCE', key: 'pattern', two: true, opts: SOURCES },
+  { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0 dBFS'], ['-12', '-12 dBFS'], ['-20', '-20 dBFS'], ['off', 'Off']] },
   { title: 'TONE', key: 'tone_hz', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
-  { title: 'CHANNEL B', key: 'ch_b', opts: [['same', 'Same as A'], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
-  { title: 'LINE FAULT', key: 'fault', step: true, opts: FAULTS },
+  { title: 'CHANNEL B', key: 'ch_b', opts: [['same', 'Same as A', '', ['SAME A']], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase', ['180 DEG']], ['off', 'Muted', 'Channel B muted']] },
+  { title: 'LINE FAULT', key: 'fault', two: true, opts: FAULTS },
 ];
 /** Gives the groups for an n-channel flow: a 1-channel flow has no CHANNEL B. Why: the pair modules of each size. */
 const colsFor = (n: number): Col[] => (n === 1 ? COLS.filter((c) => c.key !== 'ch_b') : COLS);
@@ -82,6 +82,12 @@ const lit = (key: keyof Spitter8Pair, v: string, p: Spitter8Pair): boolean =>
 const stepAttrs = (step: string, v: string): Record<string, string> => {
   const [i, key] = step.split(':');
   return { 'bsset-pair': i!, 'bsset-key': key!, 'bsset-val': v };
+};
+
+/** The rings of the SET's own module, by data-step: CHANNELS (the flow that the SET shows) and NETWORK. Why: the clicks and the paint. */
+const SET_RINGS: Record<string, readonly Opt[]> = {
+  'bsset-size': SPITTER_SIZES.map((n) => [String(n), `${n} ch`, `${n} channels: ${flowId(n)}`] as const),
+  'bsset-q': QUALITIES,
 };
 
 /** The transmitter's impairment counters and their words. Why: the wire line shows what the network did. */
@@ -108,12 +114,10 @@ export class BitSpitterSetPanel {
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-16</span></div><div class="wbs-mod-does">SET</div>
           <div class="bs-set-meter"></div>
           ${quads([
-            [{ html: strip('CHANNELS', SPITTER_SIZES.map((n) =>
-              `<button type="button" role="tab" class="wbs-sel" data-bsset-size="${n}" title="${n} channels: ${flowId(n)}"><span>${n} ch</span></button>`).join(''), 'Bit Spitter flows', 'tablist') }],
-            [{ html: strip('NETWORK', QUALITIES.map(([v, l, t]) =>
-              `<button type="button" class="wbs-sel" data-bsset-q="${v}" title="${t}"><span>${l}</span></button>`).join(''), 'Flow quality') }],
-            [{ html: strip('FLOW', `<button type="button" class="wbs-sel" data-bsset-act="active" title="The flow plays"><span>Active</span></button>`
-              + `<button type="button" class="wbs-sel" data-bsset-act="tx" title="Its AES67 transmitter on the network"><span>TX</span></button>`) }],
+            [{ html: stepHtml('CHANNELS', 'bsset-size', 'Bit Spitter flows', true) }],
+            [{ html: stepHtml('NETWORK', 'bsset-q', 'Flow quality', true) }],
+            [{ html: `<div class="wbs-mod-grp" data-title="FLOW"><div class="bs-flow-keys"><button type="button" class="wbs-key" data-bsset-act="active" title="The flow plays">ACTIVE</button>`
+              + `<button type="button" class="wbs-key" data-bsset-act="tx" title="Its AES67 transmitter on the network">TX</button></div></div>` }],
             [],
           ])}
         </section>
@@ -126,8 +130,7 @@ export class BitSpitterSetPanel {
     const n = this.sel, cols = colsFor(n);
     return Array.from({ length: pairsFor(n) }, (_, i) => {
       const g = (key: keyof Spitter8Pair): QuadGroup[] => cols.filter((c) => c.key === key).map((c) => ({
-        html: c.step ? stepHtml(c.title, `${i}:${c.key}`, `${pairName(n, i)} ${c.title}`) : strip(c.title, c.opts
-          .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''), `${pairName(n, i)} ${c.title}`),
+        html: stepHtml(c.title, `${i}:${c.key}`, `${pairName(n, i)} ${c.title}`, !c.two),
       }));
       // SOURCE | LINE FAULT above LEVEL + TONE | CHANNEL B (1 channel, no B: LEVEL | TONE).
       const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
@@ -146,7 +149,8 @@ export class BitSpitterSetPanel {
     this.boundTo = root;
     this.render(root);
     root.addEventListener('click', (e) => {
-      if (stepScreenClick(e, (grp) => COLS.find((c) => c.key === grp.dataset.step!.split(':')[1])?.opts, (grp, v) => stepAttrs(grp.dataset.step!, v))) return;
+      if (stepScreenClick(e, (grp) => SET_RINGS[grp.dataset.step!] ?? COLS.find((c) => c.key === grp.dataset.step!.split(':')[1])?.opts,
+        (grp, v) => (SET_RINGS[grp.dataset.step!] ? { [grp.dataset.step!]: v } : stepAttrs(grp.dataset.step!, v)))) return;
       const t = (e.target as Element).closest('button');
       if (!t || !t.closest('.rc-bsset-panel')) return;
       const d = t.dataset, n = this.sel;
@@ -291,24 +295,19 @@ export class BitSpitterSetPanel {
     const panel = root.querySelector('.rc-bsset-panel');
     if (!panel) return;
     const n = this.sel, f = this.flows.get(n)!, tx = this.txs.get(n)!, up = this.tap === true;
-    // The tabs: selected, and with a glow while that flow is on the wire.
-    panel.querySelectorAll<HTMLElement>('[data-bsset-size]').forEach((b) => {
-      const k = +b.dataset.bssetSize!;
-      b.classList.toggle('active', k === n);
-      b.classList.toggle('live', up && !!this.flows.get(k)?.active && !!this.txs.get(k)?.running);
-    });
-    panel.querySelectorAll<HTMLElement>('[data-bsset-pair]').forEach((b) => {
-      const p = f.pairs[+b.dataset.bssetPair!];
-      b.classList.toggle('active', !!p && lit(b.dataset.bssetKey as keyof Spitter8Pair, b.dataset.bssetVal!, p));
-    });
-    // SOURCE and LINE FAULT: the screen shows the state; BACK and NEXT point round the ring.
+    // Each ring: the screen shows the state; BACK and NEXT point round the ring. The flow's are green while it is on the wire.
     panel.querySelectorAll<HTMLElement>('.dm-step[data-step]').forEach((grp) => {
+      const own = SET_RINGS[grp.dataset.step!];
+      if (own) {
+        const a = grp.dataset.step!;
+        paintStep(grp, own, a === 'bsset-q' ? tx.quality : String(n), (v) => ({ [a]: v }), up && f.active && tx.running);
+        return;
+      }
       const [i, key] = grp.dataset.step!.split(':') as [string, keyof Spitter8Pair];
       const col = COLS.find((c) => c.key === key), p = f.pairs[+i];
-      if (col && p) paintStep(grp, col.opts, String(p[key] ?? ''), (v) => stepAttrs(grp.dataset.step!, v));
+      if (col && p) paintStep(grp, col.opts, col.opts.find(([v]) => lit(key, v, p))?.[0] ?? '', (v) => stepAttrs(grp.dataset.step!, v));
     });
     panel.querySelectorAll('[data-bsset-row]').forEach((row) => row.classList.toggle('playing', up && f.active));
-    panel.querySelectorAll<HTMLElement>('[data-bsset-q]').forEach((b) => b.classList.toggle('active', b.dataset.bssetQ === tx.quality));
     const btn = (act: string, on: boolean, yes: string, no: string) => {
       const b = panel.querySelector<HTMLButtonElement>(`[data-bsset-act="${act}"]`);
       if (!b) return;

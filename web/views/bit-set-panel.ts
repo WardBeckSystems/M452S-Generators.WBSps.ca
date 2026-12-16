@@ -8,7 +8,7 @@
  * - CYCLE and INVERT clear B OFF; B OFF clears CYCLE and INVERT.
  * - EXT locks to an AES reference (here: the POD-33 when it runs at 48 kHz).
  *
- * The ABS-2 has the XTM extras that the real unit does not have: SOURCE (a ring), LINE FAULT (a ring), CHANNEL STATUS
+ * The ABS-2 has the XTM extras that the real unit does not have: SOURCE, LINE FAULT, CHANNEL STATUS
  * (professional / consumer) and DATA (audio / non-audio).
  *
  * The user can set the controls while the unit is off; they apply when it goes on.
@@ -20,7 +20,7 @@ import type { GeneratorRouter } from '../host';
 import { setSpitterFile } from '../sources/bitbuddy-generator';
 import type { BitBuddyConfig } from '../sources/generator-configs';
 import type { ApiTarget } from '../../../src/app/api-hover';
-import { quads, spitterMeter, strip, type QuadGroup } from './quads';
+import { quads, spitterMeter, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import { FAULTS, SOURCES } from './spitter-options';
 
@@ -34,26 +34,28 @@ interface Group { title: string; attr: string; opts: readonly Opt[] }
 
 /** The ABS-1 front panel, left to right. Why: the groups of the ABS-1 module. */
 const PANEL: Group[] = [
-  { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
+  { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0 dBFS'], ['-12', '-12 dBFS'], ['-20', '-20 dBFS'], ['off', 'Off']] },
   { title: 'TONE', attr: 'bs-tone', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
   { title: 'SAMPLE RATE', attr: 'bs-rate', opts: [['48000', '48 kHz'], ['44100', '44.1 kHz'], ['32000', '32 kHz'], ['ext', 'EXT', 'Lock to an AES reference: the POD-33 running at 48 kHz']] },
-  { title: 'CHANNEL B', attr: 'bs-chb', opts: [['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
+  { title: 'CHANNEL B', attr: 'bs-chb', opts: [['on', 'Normal', 'Channel B as channel A'], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase', ['180 DEG']], ['cycle_invert', 'Cycle + Ø 180°', 'Channel B out of phase, on / off every half second', ['CYC 180']], ['off', 'Muted', 'Channel B muted']] },
   { title: 'VALIDITY', attr: 'bs-valid', opts: [['valid', 'Valid'], ['invalid', 'Invalid', 'Sets the validity bit on the AES stream']] },
 ];
 /** The XTM extras: not on the real unit. Why: the groups of the ABS-2 module. */
 const EXTRAS: Group[] = [
   { title: 'SOURCE', attr: 'abb-pat', opts: [...SOURCES, ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)', ['WAV/MP3', 'FILE']]] },
   { title: 'LINE FAULT', attr: 'bs-fault', opts: FAULTS },
-  { title: 'CHANNEL STATUS', attr: 'abb-pro', opts: [['pro', 'Professional'], ['cons', 'Consumer']] },
-  { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio']] },
+  { title: 'CHANNEL STATUS', attr: 'abb-pro', opts: [['pro', 'Professional', '', ['PRO']], ['cons', 'Consumer']] },
+  { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio', '', ['NONAUDIO']]] },
 ];
 
+/** Gives the state of channel B, as the Tap names it (ch_b). Why: the ring, the API card and the payload. */
+const chB = (b: BitBuddyConfig): string => (b.bOff ? 'off' : b.invert ? (b.cycle ? 'cycle_invert' : 'invert') : b.cycle ? 'cycle' : 'on');
 /** Gives, for each group attribute, the keys that light for the settings `b`. Why: the paint and the API card share it. */
 const LIT: Record<string, (v: string, b: BitBuddyConfig) => boolean> = {
   'bs-lvl': (v, b) => (v === 'off' ? b.level === null : +v === b.level),
   'bs-tone': (v, b) => +v === b.tone,
   'bs-rate': (v, b) => (v === 'ext' ? b.ext : !b.ext && +v === b.sampleRate),
-  'bs-chb': (v, b) => (v === 'cycle' ? b.cycle : v === 'invert' ? b.invert : b.bOff),
+  'bs-chb': (v, b) => v === chB(b),
   'bs-valid': (v, b) => (v === 'invalid') === b.invalid,
   'abb-pat': (v, b) => v === b.pattern,
   'bs-fault': (v, b) => v === (b.fault ?? 'clean'),
@@ -68,19 +70,17 @@ const FIELD: Record<string, string> = {
 /** Gives the Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). Why: the API card shows it. */
 const payload = (b: BitBuddyConfig, extLocked: boolean) => ({
   active: true, pattern: b.pattern, pro_mode: b.proMode, audio_data: b.audioData === 'audio', sample_rate: b.sampleRate,
-  level_db: b.level, tone_hz: b.tone, ext: b.ext, ch_b: b.bOff ? 'off' : b.invert ? (b.cycle ? 'cycle_invert' : 'invert') : b.cycle ? 'cycle' : 'on',
+  level_db: b.level, tone_hz: b.tone, ext: b.ext, ch_b: chB(b),
   validity: b.invalid, fault: b.fault ?? 'clean', ext_locked: extLocked,
 });
 
-/** Gives the HTML of a group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). Why: each group of the faces. */
-const groupHtml = (g: Group) => strip(g.title, g.opts
-  .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''));
-/** Gives the group with the title `title` of `list`, as a quadrant entry. Why: the quadrants of each module. */
-const q = (list: Group[], title: string): QuadGroup => ({ html: groupHtml(list.find((x) => x.title === title)!) });
-/** The groups shown as rings: a red screen, BACK and NEXT (dot-step.ts). Why: SOURCE and LINE FAULT have long lists. */
-const STEPS = ['abb-pat', 'bs-fault'];
-/** Gives a ring group of EXTRAS as a quadrant entry. Why: SOURCE and LINE FAULT. */
-const ring = (title: string): QuadGroup => { const g = EXTRAS.find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr) }; };
+/** The groups with a screen of two rows. Why: the names of SOURCE and LINE FAULT do not go into 8 characters. */
+const TWO_ROWS = ['abb-pat', 'bs-fault'];
+/**
+ * Gives a group as a ring: a red screen, BACK and NEXT (dot-step.ts). Why: a list with a small line for each option was
+ * too small to read (user, 2026-12-16: "these dot matrix are unreadable").
+ */
+const ring = (title: string): QuadGroup => { const g = [...PANEL, ...EXTRAS].find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr, g.title, !TWO_ROWS.includes(g.attr)) }; };
 
 /** The ABS-1 and ABS-2 modules: their HTML, clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSetPanel {
@@ -121,11 +121,11 @@ export class BitSetPanel {
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BIT SPITTER</div>
           ${spitterMeter('wbs-flow-bit-spitter', [0, 1])}
           <button type="button" id="btnToggleBitSpitter" class="wbs-key wbs-key-power" title="Bit Spitter on / off">ABS-1</button>
-          ${quads([[q(PANEL, 'LEVEL dBFS')], [q(PANEL, 'SAMPLE RATE')], [q(PANEL, 'TONE'), q(PANEL, 'VALIDITY')], [q(PANEL, 'CHANNEL B')]])}
+          ${quads([[ring('LEVEL dBFS')], [ring('SAMPLE RATE')], [ring('TONE'), ring('VALIDITY')], [ring('CHANNEL B')]])}
         </section>
         <section class="wbs-mod" title="XTM extras: not on the real unit">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-2</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
-          ${quads([[ring('SOURCE')], [ring('LINE FAULT')], [q(EXTRAS, 'CHANNEL STATUS')], [q(EXTRAS, 'DATA')]])}
+          ${quads([[ring('SOURCE')], [ring('LINE FAULT')], [ring('CHANNEL STATUS')], [ring('DATA')]])}
         </section>
         <input type="file" id="bsFile" accept="audio/*,.wav,.mp3" hidden>
       </div>`;
@@ -143,7 +143,7 @@ export class BitSetPanel {
     });
     root.addEventListener('click', (e) => {
       if ((e.target as Element).closest('.rc-bs-panel')
-        && stepScreenClick(e, (grp) => EXTRAS.find((x) => x.attr === grp.dataset.step)?.opts, (grp, v) => ({ [grp.dataset.step!]: v }))) return;
+        && stepScreenClick(e, (grp) => [...PANEL, ...EXTRAS].find((x) => x.attr === grp.dataset.step)?.opts, (grp, v) => ({ [grp.dataset.step!]: v }))) return;
       const t = (e.target as Element).closest('button');
       if (!t || !t.closest('.rc-bs-panel')) return;
       // The file source: pick a file when none is loaded, or to change it.
@@ -171,9 +171,7 @@ export class BitSetPanel {
     if (d.bsRate !== undefined) {
       return patch(d.bsRate === 'ext' ? { ext: true } : { ext: false, sampleRate: +d.bsRate as 48000 | 44100 | 32000 });
     }
-    if (d.bsChb === 'cycle') return patch({ cycle: !b.cycle, bOff: false });
-    if (d.bsChb === 'invert') return patch({ invert: !b.invert, bOff: false });
-    if (d.bsChb === 'off') return patch(b.bOff ? { bOff: false } : { bOff: true, cycle: false, invert: false });
+    if (d.bsChb !== undefined) return patch({ bOff: d.bsChb === 'off', cycle: d.bsChb.startsWith('cycle'), invert: d.bsChb.endsWith('invert') });
     if (d.bsValid !== undefined) return patch({ invalid: d.bsValid === 'invalid' });
     if (d.abbPat !== undefined) return patch({ pattern: d.abbPat as any });
     if (d.bsFault !== undefined) return patch({ fault: d.bsFault as any });
@@ -224,10 +222,9 @@ export class BitSetPanel {
     Object.entries(LIT).forEach(([attr, lit]) => mark(attr, (v) => lit(v, b)));
 
     // The rings: the screen shows the state; BACK and NEXT point to each side of it.
-    const cur: Record<string, string> = { 'abb-pat': b.pattern, 'bs-fault': b.fault ?? 'clean' };
     root.querySelectorAll<HTMLElement>('.rc-bs-panel .dm-step[data-step]').forEach((grp) => {
-      const a = grp.dataset.step!, g = EXTRAS.find((x) => x.attr === a);
-      if (g && STEPS.includes(a)) paintStep(grp, g.opts, cur[a]!, (v) => ({ [a]: v }));
+      const a = grp.dataset.step!, g = [...PANEL, ...EXTRAS].find((x) => x.attr === a);
+      if (g) paintStep(grp, g.opts, g.opts.find(([v]) => LIT[a]!(v, b))?.[0] ?? '', (v) => ({ [a]: v }));
     });
     const pwr = root.querySelector('#btnToggleBitSpitter');
     if (pwr) pwr.classList.toggle('active', on);
@@ -235,7 +232,7 @@ export class BitSetPanel {
     const st = root.querySelector('#bsStatus');
     if (st) {
       const extLock = b.ext && r.extRefLocked;
-      const chB = b.bOff ? 'B off' : [b.invert && 'B Ø 180°', b.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
+      const how = b.bOff ? 'B off' : [b.invert && 'B Ø 180°', b.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
       const lvl = b.level === null ? 'OFF' : `${b.level} dBFS`;
       const names: Record<string, string> = { sweep: 'sweep 20 Hz–20 kHz', sweepdown: 'sweep 20 kHz–20 Hz', sweeplin: 'linear sweep 20 Hz–20 kHz', pink: 'pink noise', white: 'white noise', brown: 'brown noise', walk1s: 'walking 1s', prbs: 'PRBS-15', minmax: 'min/max' };
       const sig = b.pattern === 'tone' ? `${b.tone === 1000 ? '1 kHz' : '400 Hz'} @ ${lvl}`
@@ -244,7 +241,7 @@ export class BitSetPanel {
       const fault = b.fault && b.fault !== 'clean' ? ` · line: ${b.fault}` : '';
       st.textContent = this.loading ? this.loading : !on ? ''
         : b.ext && !extLock ? 'EXT: no AES reference, output muted. Start the POD-33 at 48 kHz to lock.'
-        : `AES OUT ${b.ext ? 48 : b.sampleRate / 1000} kHz${extLock ? ' (locked to POD-33)' : ''} · ${sig} · ${chB}${b.invalid ? ' · V = 1' : ''}${fault}`;
+        : `AES OUT ${b.ext ? 48 : b.sampleRate / 1000} kHz${extLock ? ' (locked to POD-33)' : ''} · ${sig} · ${how}${b.invalid ? ' · V = 1' : ''}${fault}`;
       st.classList.toggle('warn', on && b.ext && !extLock);
     }
   }

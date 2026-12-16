@@ -136,9 +136,19 @@ body .rc-pod-panel.wbs-rack {
 /* as the 5.1 strip (user, 2026-12-06: "more like the lower number on the other"): pairs of wide bars, PK +6 0 -6 -12 -36
    both sides, at their own aspect, centred; taller so the numbers read */
 .bs-meter.p22m-wide { height: 92px; gap: 6px; justify-content: space-evenly; }
+/* a pair module holds six rows of rings: a lower meter */
+[data-bsset-row] .bs-meter.p22m-wide { height: 62px; }
 .bs-meter.p22m-wide .p22m-pair { height: 100%; min-width: 0; display: flex; justify-content: center; }
 .bs-meter.p22m-wide .p22m-pair svg { height: 100%; width: auto; max-width: 100%; }
 /* the REF's scope (generators-view.ts drawScope): a small CRT between FREQUENCY and CHANNEL / BEEP */
 .rc-pod33-panel .ir-html:has(.rc-pod-scope) { transform: translate(-50%, -50%); }
 .rc-pod-scope { display: block; width: 100%; aspect-ratio: 47 / 15; background: radial-gradient(ellipse at center, #0c1a12, #050806 80%);
   border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.9), 0 0 0 2px #2a2d30; }
+
+/* the ABS-16's flow: ACTIVE and TX side by side, the module's width, lit while they are on */
+.bs-flow-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.bs-flow-keys .wbs-key { height: 34px; font-size: 13px; }
+/* BACK and NEXT of the rings: the whole caption in the key (six rings stand in one module) */
+.rc-spitters-bay .dm-step-keys { flex: none; }
+.rc-spitters-bay .dm-step-keys .wbs-key { height: 22px; min-height: 0; padding: 0; font-size: 12px; line-height: 20px; overflow: visible; }
+.rc-spitters-bay .dm-step { gap: 3px; }
