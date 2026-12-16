@@ -17,6 +17,7 @@ pub mod spitter;
 pub mod spitter8;
 pub mod arpeggio;
 pub mod multichannel;
+pub mod shepard;
 pub mod ltc;
 mod grains;
 mod tone;
