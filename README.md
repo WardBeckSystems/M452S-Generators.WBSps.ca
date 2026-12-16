@@ -10,6 +10,7 @@ Ward-Beck Audio Tap daemon.
 | ABS-16 SET (16 channels at most): 1, 2, 4, 8, 16-channel flows (`wbs-flow-bit-spitter-<n>`), a source / level / tone / channel B / line fault per AES pair, each module named for its output (ABS-12, ABS-34 … ABS-1516; SOURCE and LINE FAULT as rings), TRANSMIT on its own AES67 transmitter, FLOW GOOD / BAD / UGLY | `views/bit-spitter-set-panel.ts`, `sources/spitter8-synth.ts` | `spitter8::SpitterBank` (`SIZES`) |
 | ABF-1 BATCH (bit flooding): odd AES67 flows over the multicast blocks (1 to 16 channels, 44.1 to 96 kHz, 125 µs to 4 ms packets, each on SAP); one key, a strip per flow lit while it sends | `views/bit-spitter-batch-panel.ts` | — (the Tap's `wbs_plugin::batch`) |
 | Arpeggio: an 8-channel song (`wbs-flow-bit-spitter-arp`), a track per channel, each a 4-bar × 4-octave note roll; tones (sine, triangle, saw, square, pluck) or drums (kick, snare, closed / open hat, TUNE and DECAY); GENERATE, PLAY, TEMPO. Modules ARP, TRACKS, CH n, ROLL | `views/arpeggio-panel.ts`, `arpeggio.css` | `arpeggio::Song`, `ArpSynth` |
+| POD-33A ASCENDING and POD-33D DESCENDING, beside the PHASE meter: a Shepard tone each way on 8 channels (`wbs-flow-shepard-up`, `-down`): eight voices an octave apart, 40 Hz to 10 kHz, one on each channel; pitch and level go up together (or down together), a voice at its end fades and starts again, so the tone goes on for ever and the eight bars draw a moving diagonal. SPEED 60 … 1 seconds for one octave, LEVEL OFF, -40 … -6 dBFS (the loudest voice) | `views/shepard-panel.ts` | `shepard::Shepard` |
 | 8-channel test signals: channel ID (n × 100 Hz) and the 1 kHz diagonal | — | `multichannel::ChannelId`, `Diagonal` |
 | Test tones: sine, pink noise, 20 Hz–20 kHz sweep (log, or linear: `sweeplin` / `sweep_lin`, the M412 sweep mode, XTM.WBSps.ca#145) | `sources/test-generator.ts`, `dsp/` | `synthesize_test_signal_buffer` |
 | LTC: SMPTE ST 12-1 timecode as PCM, 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps (biphase mark, a pure function of the time of day; the TAP's TC24 … TC100 generators, UTC / computer / offset) | — | `ltc::Ltc` (`RATES`) |
@@ -43,6 +44,7 @@ In the XTM: **ref tones**, **spitters** and **arpeggio**, in the footer's INPUTS
 | `GET /api/bitspitters`, `POST /api/bitspitter/<n>` | the SET's flows |
 | `GET` / `POST /api/batch` | the BATCH |
 | `GET` / `POST /api/arpeggio` | the arpeggio |
+| `GET` / `POST /api/shepard` | the POD-33A and the POD-33D: `{"dir": "up" \| "down", "active", "level_db", "octave_s"}` |
 | `GET` / `POST /api/aes67` | the transmitters the SET and arpeggio send on |
 | `/api/cbc/…` | the CBC / Radio-Canada pattern studio (`GeneratorsView`'s `cbcHost`; the XTM passes `null`) |
 

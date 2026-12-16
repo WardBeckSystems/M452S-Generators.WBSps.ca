@@ -21,7 +21,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | The XTM, headless, TONES → REF TONES | At least 5 modules; POD-33 shown; no part outside its module; no script error |
 | The XTM, headless, TONES → SPITTERS | At least 8 modules; ABS-1, ABS-2, ABS-16, ABF-1 shown; no part outside its module; no script error |
 | The XTM, headless, TONES → ARPEGGIO | At least 10 modules; `.rc-arp-roll`; no part outside its module; no script error |
-| `GET` `/api/bitbuddy`, `/api/bitspitters`, `/api/batch`, `/api/arpeggio` (only when the Tap answers on :8467) | Each gives 200 JSON with the listed keys |
+| `GET` `/api/bitbuddy`, `/api/bitspitters`, `/api/batch`, `/api/arpeggio`, `/api/shepard` (only when the Tap answers on :8467) | Each gives 200 JSON with the listed keys |
 
 Exit 0: each part passed or was skipped. A failure shows the cause below the summary table; the screenshot is in the
 scratch folder.

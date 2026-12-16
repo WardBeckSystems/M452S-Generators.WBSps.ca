@@ -152,3 +152,11 @@ body .rc-pod-panel.wbs-rack {
 .rc-spitters-bay .dm-step-keys { flex: none; }
 .rc-spitters-bay .dm-step-keys .wbs-key { height: 22px; min-height: 0; padding: 0; font-size: 12px; line-height: 20px; overflow: visible; }
 .rc-spitters-bay .dm-step { gap: 3px; }
+
+/* POD-33A / POD-33D, the Shepard diagonals (shepard-panel.ts): eight bars over half the module draw the diagonal,
+   then SPEED and LEVEL, as large as the width allows */
+.rc-shep .rc-shep-bars { flex: 1 1 0; min-height: 0; width: 90%; align-self: center; display: flex; gap: 2px; padding: 4px; box-sizing: border-box; background: #08090b; border-radius: 3px; }
+.rc-shep .rc-shep-bars .bs-meter-ch { max-width: none; min-height: 0; }
+.rc-shep > .ir-panel-grp { flex: none; width: 100%; aspect-ratio: 53.54 / 92; }
+.rc-shep.playing .rc-shep-bars { box-shadow: 0 0 10px rgba(234, 88, 12, 0.6); }
+.rc-shep .ir-p.rc-pod-dim { opacity: 0.4; }

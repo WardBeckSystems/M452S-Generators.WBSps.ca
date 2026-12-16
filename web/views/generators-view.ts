@@ -28,6 +28,7 @@ import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { chinClick, chinHtml } from '../../../src/modules/masking-tape';
 import { panelHtml, installKnobDefs } from '../../../src/modules/insert-rack';
 import { knobDrag, wheelNotches } from '../../../src/modules/knob-drag';
+import { ShepardPanel, type BarsFactory } from './shepard-panel';
 import { POD_KNOBS, POD_PANEL, podSettings, podTapes, type PodKnob } from './pod33-panel';
 import { tapBase } from '../../../src/core/tap-base';
 
@@ -66,6 +67,8 @@ export class GeneratorsView {
   private bitSet8 = new BitSpitterSetPanel();
   private batch = new BitSpitterBatchPanel();
   private arp = new ArpeggioPanel();
+  /** The two Shepard diagonals beside the PHASE meter. Why: POD-33A and POD-33D are one panel. */
+  private shepard = new ShepardPanel();
   private cbc: CbcStatus = {};
   private stopCbc: () => void = () => {};
   private cbcBusy = false;
@@ -226,6 +229,7 @@ export class GeneratorsView {
       this.arpHost.replaceChildren(arpPanel); // The bay is the whole tab.
       arpRoot = this.arpHost;
     }
+    this.shepard.bind(this.podRoot, this.meters as BarsFactory | undefined);
     this.attachEvents();
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
@@ -253,7 +257,7 @@ export class GeneratorsView {
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
                 <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${n}` }, POD_PANEL, podSettings({ ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) }), { scope: `<canvas class="rc-pod-scope" data-pod-scope="${n}" aria-label="REF ${n + 1} scope"></canvas>` })}</div>
-              </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
+              </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}<i class="wbs-spacer" aria-hidden="true"></i>${this.shepard.html()}
         </div>
         </div>
 
