@@ -39,7 +39,9 @@ impl Tone {
 ///
 /// Why: a walking-1s signal shows each bit of a digital path; a stuck or lost bit shows as a wrong step.
 pub struct WalkingOnes {
+    /// The sample rate (Hz).
     pub sample_rate: usize,
+    /// The number of steps in the walk.
     pub bits: usize,
     sample_idx: usize,
 }

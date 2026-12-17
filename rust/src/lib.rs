@@ -7,11 +7,13 @@
 //! Files:
 //! - tone.rs: the POD-33 calibrated tone (`Tone`) and the ABP-1 walking 1s (`WalkingOnes`).
 //! - grains.rs: the Test Signals grains (`synthesize_test_signal_buffer`: sine, pink noise, sweep, PRBS-15, silence).
-//! - spitter.rs: the ABS-1 Bit Spitter, one AES pair.
+//! - spitter.rs: the M452S Bit Spitter, one AES pair.
 //! - spitter8.rs: the Bit Spitter banks (1, 2, 4, 8, 16 channels).
 //! - arpeggio.rs (and arpeggio/): the 8-channel arpeggio song and its synth.
 //! - multichannel.rs: the 8-channel test signals (channel ID, diagonal).
 //! - ltc.rs (and ltc/): SMPTE ST 12-1 LTC, generator and reader.
+//!
+//! Build with it: `examples/use_it.rs`.
 
 pub mod spitter;
 pub mod spitter8;

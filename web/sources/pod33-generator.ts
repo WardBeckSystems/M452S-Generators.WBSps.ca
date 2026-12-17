@@ -5,7 +5,7 @@
  * - POD-33: a reference sine (100 Hz … 20 kHz, or a split left / right), digital silence, calibrated output levels
  *   (0 … −60 dBFS), and channel routing: stereo, left, right, or inverted phase (Ø 180°). BEEP and PPS gate it on the
  *   UTC second.
- * - The POD-33 and the ABS-1 Bit Spitter (bitbuddy-generator.ts) run at the same time ("Dual Flow Spitting"). Each makes
+ * - The POD-33 and the M452S Bit Spitter (bitbuddy-generator.ts) run at the same time ("Dual Flow Spitting"). Each makes
  *   its own MXL / audio flow: POD-33 wbs-flow-ref-tone, Bit Spitter wbs-flow-bit-spitter.
  *
  * Why a separate file: the POD-33 is one generator. The file also re-exports the Bit Spitter and the settings, so that

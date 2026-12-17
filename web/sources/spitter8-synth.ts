@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The ABS-1 ×4 Bit Spitter, 8 channels: four ABS-1 pairs side by side, one for each AES pair (AES 1/2, 3/4, 5/6, 7/8).
+ * The M452S ×4 Bit Spitter, 8 channels: four M452S pairs side by side, one for each AES pair (AES 1/2, 3/4, 5/6, 7/8).
  * Each pair is its own SpitterSynth, with its own source, level, tone, channel B and line fault.
  *
  * Why a separate file: the bank puts pairs side by side; one pair is in spitter-synth.ts. The Tap runs the same bank

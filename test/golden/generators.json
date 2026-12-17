@@ -2,7 +2,7 @@
   "view": "generators",
   "modules": [
     {
-      "model": "ABS-1",
+      "model": "M452S",
       "keys": 16,
       "lit": [],
       "dm": [
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "model": "ABS-2",
+      "model": "M452S",
       "keys": 12,
       "lit": [],
       "dm": [
@@ -36,7 +36,7 @@
       ]
     },
     {
-      "model": "ABS-16",
+      "model": "M452S",
       "keys": 8,
       "lit": [],
       "dm": [
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "model": "ABS-12",
+      "model": "M452S",
       "keys": 15,
       "lit": [],
       "dm": [
@@ -66,7 +66,7 @@
       ]
     },
     {
-      "model": "ABS-34",
+      "model": "M452S",
       "keys": 15,
       "lit": [],
       "dm": [
@@ -85,7 +85,7 @@
       ]
     },
     {
-      "model": "ABS-56",
+      "model": "M452S",
       "keys": 15,
       "lit": [],
       "dm": [
@@ -104,7 +104,7 @@
       ]
     },
     {
-      "model": "ABS-78",
+      "model": "M452S",
       "keys": 15,
       "lit": [],
       "dm": [
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "model": "ABF-1",
+      "model": "M452F",
       "keys": 1,
       "lit": [],
       "dm": []

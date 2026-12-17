@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The ABS-16 Audio Bit Spitter SET: the Bit Spitter's own flows of 1, 2, 4, 8 and 16 channels (wbs-flow-bit-spitter-<n>),
+ * The M452S Audio Bit Spitter SET: the Bit Spitter's own flows of 1, 2, 4, 8 and 16 channels (wbs-flow-bit-spitter-<n>),
  * each with its own AES67 transmitter (groups .11 … .15). One tab for each flow; a tab glows while its flow is on the
  * wire.
  *
@@ -44,8 +44,8 @@ const flowId = (n: number): string => `wbs-flow-bit-spitter-${n}`;
 const TX_PICK = { fields: 'running,quality,multicast_ip,impairments,error', flow: SPITTER_SIZES.map(flowId).join(',') };
 /** Gives the name of pair i of an n-channel flow ("AES 3/4"). Why: the module's foot and the API card. */
 const pairName = (n: number, i: number): string => (n === 1 ? 'AES 1 A' : `AES ${2 * i + 1}/${2 * i + 2}`);
-/** Gives a pair module's model no.: the output that it makes, ABS-12, ABS-34 … (the SET is the ABS-16: it does 16 channels; user 2026-12-06). Why: the module face lettering. */
-const pairModel = (n: number, i: number): string => (n === 1 ? 'ABS-1' : `ABS-${2 * i + 1}${2 * i + 2}`);
+/** The model number of the SET and of each of its pair modules (they are copies). Why: the output pair is at the foot (`pairName`). */
+const MODEL = 'M452S';
 
 /** The state of one flow, as the Tap gives it. Why: each tab's settings. */
 interface Flow { active: boolean; pairs: Spitter8Pair[] }
@@ -93,7 +93,7 @@ const SET_RINGS: Record<string, readonly Opt[]> = {
 /** The transmitter's impairment counters and their words. Why: the wire line shows what the network did. */
 const IMPAIR_LABELS: [string, string][] = [['lost', 'lost'], ['late', 'late'], ['reordered', 'out of order'], ['doubled', 'doubled'], ['bad_timestamp', 'bad stamp'], ['damaged', 'damaged']];
 
-/** The ABS-16 SET and its pair modules: HTML, clicks, polls, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
+/** The M452S SET and its pair modules: HTML, clicks, polls, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSpitterSetPanel {
   private boundTo?: HTMLElement;
   private sel: Size = 8;
@@ -111,7 +111,7 @@ export class BitSpitterSetPanel {
       <div class="rc-bsset-panel wbs-contents">
         <!-- Only modules: the SET's control module (flow size, ACTIVE, TX, network), then one module for each AES pair. -->
         <section class="wbs-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-16</span></div><div class="wbs-mod-does">SET</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">SET</div>
           <div class="bs-set-meter"></div>
           ${quads([
             [{ html: stepHtml('CHANNELS', 'bsset-size', 'Bit Spitter flows', true) }],
@@ -136,7 +136,7 @@ export class BitSpitterSetPanel {
       const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
       return `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairModel(n, i)}</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
           ${spitterMeter(flowId(n), n === 1 ? [0] : [2 * i, 2 * i + 1])}
           ${quads([g('pattern'), g('fault'), ...bottom])}
         </section>`;
@@ -191,7 +191,7 @@ export class BitSpitterSetPanel {
     if (h.tagName !== 'BUTTON' || !h.closest('.rc-bsset-panel')) return null;
     const d = h.dataset, n = this.sel, id = flowId(n), f = this.flows.get(n)!, tx = this.txs.get(n)!;
     const does = `The Bit Spitter's own ${n}-channel flow (${id}) and its AES67 transmitter; the Audio Tap plays it`;
-    const module = `ABS-16 Bit Spitter SET · ${n} ch`;
+    const module = `${MODEL} Bit Spitter SET · ${n} ch`;
     const txRead = `/api/aes67 → transmitters[flow_id = ${id}]`;
     if (d.bssetSize) {
       const k = +d.bssetSize;
@@ -216,7 +216,7 @@ export class BitSpitterSetPanel {
     if (!col) return null;
     const pairs: (Record<string, unknown> | null)[] = Array.from({ length: pairsFor(n) }, () => null);
     pairs[i] = { [key]: wire(key, d.bssetVal) };
-    return { module: `${pairModel(n, i)} Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
+    return { module: `${MODEL} Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
       value: (p && col.opts.find(([v]) => lit(key, v, p))?.[1]) ?? '—', range: col.opts.map(([, l]) => l).join(' | '),
       method: 'POST', path: `/api/bitspitter/${n}`, body: { pairs }, read: `/api/bitspitter/${n} → pairs[${i}].${key}` };
   }

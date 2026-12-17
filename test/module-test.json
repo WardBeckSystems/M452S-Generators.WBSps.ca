@@ -1,8 +1,8 @@
 {
   "views": [
     {"view": "reftones", "models": ["POD-33", "POD-33A", "POD-33D"], "minModules": 7},
-    {"view": "generators", "minModules": 8, "models": ["ABS-1", "ABS-2", "ABS-16", "ABF-1"]},
-    {"view": "arpeggio", "minModules": 10, "selectors": {".rc-arp-roll": 8}}
+    {"view": "generators", "minModules": 8, "models": ["M452S", "M452F"]},
+    {"view": "arpeggio", "minModules": 10, "models": ["M452M"], "selectors": {".rc-arp-roll": 8}}
   ],
   "rust": {"manifest": "Generators/rust/Cargo.toml"},
   "api": [

@@ -31,6 +31,7 @@ struct Voice {
 ///
 /// Why: the Tap's arpeggio flow writes its 8 channels from it.
 pub struct ArpSynth {
+    /// The song that plays (`set_song` changes it).
     pub song: Song,
     rate: f64,
     /// The samples since the song started.

@@ -1,0 +1,203 @@
+{
+  "modules": [
+    {
+      "model": "POD-33",
+      "name": "Reference Tone",
+      "does": "FOUR REFERENCE TONES TO LINE UP LEVELS",
+      "view": "reftones",
+      "archive": { "repo": "WardBeckSystems/PRODUCTS.PODS", "path": "POD33" },
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Audio-Tap", "path": "apps/mxl/src/reftones.rs", "crate": "wbs-mxl-app" },
+      "engine": { "plugin": "mxl", "device": "ref-tone*" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "TURN L at FREQUENCY Hz to 1k.",
+        "TURN R at FREQUENCY Hz to L.",
+        "TURN LEVEL to -20. The tone plays.",
+        "TURN CHANNEL to ST for both sides.",
+        "WATCH the meter show the tone."
+      ]
+    },
+    {
+      "model": "POD-33A",
+      "name": "Ascending Shepard Tone",
+      "does": "A TONE THAT GOES UP FOR EVER",
+      "view": "reftones",
+      "archive": null,
+      "from": { "repo": "WardBeckSystems/PRODUCTS.PODS", "path": "POD33" },
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "shepard-up" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "TURN LEVEL to -20. The tone plays.",
+        "TURN SEC / OCTAVE to set the speed.",
+        "WATCH the bars move up, without end."
+      ]
+    },
+    {
+      "model": "POD-33D",
+      "name": "Descending Shepard Tone",
+      "does": "A TONE THAT GOES DOWN FOR EVER",
+      "view": "reftones",
+      "archive": null,
+      "from": { "repo": "WardBeckSystems/PRODUCTS.PODS", "path": "POD33" },
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "shepard-down" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "TURN LEVEL to -20. The tone plays.",
+        "TURN SEC / OCTAVE to set the speed.",
+        "WATCH the bars move down, without end."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter",
+      "foot": "BIT SPITTER",
+      "does": "AN AES TEST SIGNAL ON ONE PAIR",
+      "view": "generators",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH the M452S key. The key lights.",
+        "SET LEVEL dBFS with BACK and NEXT.",
+        "SET CHANNEL B to NORMAL.",
+        "WATCH the two bars show the signal."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Extras",
+      "foot": "XTM EXTRAS",
+      "does": "THE SOURCE AND THE FAULTS OF THE BIT SPITTER",
+      "view": "generators",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH the M452S key on the Bit Spitter.",
+        "PICK the signal at SOURCE.",
+        "PICK a fault at LINE FAULT, or CLEAN.",
+        "SET CHANNEL STATUS to PRO.",
+        "WATCH the bars of the Bit Spitter follow."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Set",
+      "foot": "SET",
+      "does": "ONE FLOW OF 1 TO 16 CHANNELS",
+      "view": "generators",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter-8" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "SET CHANNELS to the width you need.",
+        "PUSH ACTIVE. The flow plays.",
+        "PUSH TX to send it on the network.",
+        "SET NETWORK to GOOD.",
+        "WATCH the bars, one for each channel."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Pair",
+      "foot": ["AES 1/2", "AES 1 A"],
+      "does": "ONE AES PAIR OF THE SET",
+      "view": "generators",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter-8" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH the active key on the set module.",
+        "PICK the module with your pair, AES 1/2.",
+        "PICK the signal at SOURCE.",
+        "SET LEVEL dBFS with BACK and NEXT.",
+        "SET LINE FAULT to CLEAN.",
+        "WATCH the two bars show the signal."
+      ]
+    },
+    {
+      "model": "M452F",
+      "name": "Bit Flooding Batch",
+      "does": "MANY ODD AES67 FLOWS AT ONE TIME",
+      "view": "generators",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "batch-*" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH BATCH. All the flows start.",
+        "WATCH the BATCH key light.",
+        "WATCH each strip light while it sends."
+      ]
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Channel",
+      "foot": "CH",
+      "does": "ONE TRACK OF THE SONG, WITH ITS NOTES",
+      "view": "arpeggio",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter-arp" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH the bottom screw to open the voice.",
+        "PICK a voice at TONE or DRUM.",
+        "SET LEVEL dBFS.",
+        "PUSH the screw again to close it.",
+        "PUSH the roll to add a note.",
+        "WATCH the notes fall while it plays."
+      ]
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Tracks",
+      "foot": "TRACKS",
+      "does": "THE LEVELS OF THE EIGHT CHANNELS",
+      "view": "arpeggio",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter-arp" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH the new key on the arpeggio module.",
+        "PUSH the play key beside it.",
+        "WATCH the eight bars move with the song."
+      ]
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Control",
+      "foot": "ARP",
+      "does": "PLAYS AND WRITES THE SONG",
+      "view": "arpeggio",
+      "archive": null,
+      "from": "M452",
+      "core": { "repo": "WardBeckSystems/Ward-Beck-Generators", "path": "rust/src", "crate": "wbs-generators" },
+      "engine": { "plugin": "mxl", "device": "bit-spitter-arp" },
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "PUSH NEW to write a song.",
+        "PUSH PLAY. The song plays.",
+        "SET TEMPO with − and +.",
+        "PICK the NOTE length for the rolls.",
+        "PUSH TX to send it on the network.",
+        "WATCH the notes fall in each roll."
+      ]
+    }
+  ]
+}

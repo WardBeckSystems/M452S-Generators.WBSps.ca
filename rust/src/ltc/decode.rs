@@ -15,8 +15,11 @@ use super::Tc;
 /// Why: the TC-R reader shows the label and the user bits, and checks the parity.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
+    /// The label of the frame.
     pub tc: Tc,
+    /// The drop frame flag (bit 10).
     pub drop: bool,
+    /// The colour frame flag (bit 11).
     pub colour: bool,
     /// The eight user-bit groups as hex, group 1 first ("00000000").
     pub user: String,

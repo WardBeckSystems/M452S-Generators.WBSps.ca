@@ -1,11 +1,11 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The ABS-1 Bit Spitter, sample by sample: the source (sweep, tone, pink / white / brown noise, walking 1s, PRBS-15,
+//! The M452S Bit Spitter, sample by sample: the source (sweep, tone, pink / white / brown noise, walking 1s, PRBS-15,
 //! min/max, a looped file), the channel B buttons, then a fault on the AES3 line.
 //!
 //! Why a separate file: one AES pair of the Bit Spitter is one job. spitter8.rs puts pairs side by side. The browser
 //! runs the same synth (web/sources/spitter-synth.ts): keep the two the same.
 //!
-//! Used by: spitter8.rs (each pair), the Tap's Bit Buddy (ABS-1) flow.
+//! Used by: spitter8.rs (each pair), the Tap's Bit Buddy (M452S) flow.
 
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -17,10 +17,12 @@ pub const SWEEP_S: f64 = 10.0;
 
 /// A looped file: interleaved stereo f32 at `rate`.
 ///
-/// Why: the ABS-2 SOURCE can be a WAV or MP3 that the Tap decodes; the synth plays it on a loop.
+/// Why: the XTM EXTRAS SOURCE can be a WAV or MP3 that the Tap decodes; the synth plays it on a loop.
 #[derive(Clone)]
 pub struct SpitterFile {
+    /// Stereo samples, left and right in turn.
     pub pcm: Arc<Vec<f32>>,
+    /// The sample rate of the file (Hz).
     pub rate: f64,
 }
 
@@ -35,13 +37,17 @@ pub struct SpitterParams {
     pub level: Option<f64>,
     /// The TONE frequency (Hz).
     pub tone: f64,
+    /// Channel B goes on and off every half second.
     pub cycle: bool,
+    /// Channel B is out of phase (180°).
     pub invert: bool,
+    /// Channel B is muted.
     pub b_off: bool,
     /// EXT with no reference: the clock stopped.
     pub muted: bool,
     /// clean | noise | badeq | jitter | drop | slip | biphase | noclock
     pub fault: String,
+    /// The audio that the pattern `file` plays on a loop.
     pub file: Option<SpitterFile>,
     /// The linear sweep's START and STOP (Hz) and TIME (s): `sweeplin` only (XTM.WBSps.ca#145, the M412 mode).
     /// STOP under START sweeps down.
@@ -54,8 +60,11 @@ pub struct SpitterParams {
 /// (DSP Modules Audit 2026-12-13, 2026|59, item 3.8; the M412 Selectable Frequency Oscillator's sweep mode).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinSweep {
+    /// START (Hz).
     pub start_hz: f64,
+    /// STOP (Hz).
     pub stop_hz: f64,
+    /// TIME of one sweep (s).
     pub time_s: f64,
 }
 
