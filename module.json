@@ -12,7 +12,7 @@
       "io": { "in": "none", "out": "audio" },
       "guide": [
         "TURN L at FREQUENCY Hz to 1k.",
-        "TURN R at FREQUENCY Hz to L.",
+        "TURN R to L: right copies left.",
         "TURN LEVEL to -20. The tone plays.",
         "TURN CHANNEL to ST for both sides.",
         "WATCH the meter show the tone."

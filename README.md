@@ -87,7 +87,7 @@ Open the XTM at [#reftones](https://xtm.wbsps.ca/#reftones), [#generators](https
 **POD-33 Reference Tone**
 
 1. TURN L at FREQUENCY Hz to 1k.
-2. TURN R at FREQUENCY Hz to L.
+2. TURN R to L: right copies left.
 3. TURN LEVEL to -20. The tone plays.
 4. TURN CHANNEL to ST for both sides.
 5. WATCH the meter show the tone.
