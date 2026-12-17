@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The status line of the browser generators: what the POD-33 and the ABS-1 Bit Spitter play now.
+ * The status line of the browser generators: what the POD-33 and the M452S Bit Spitter play now.
  *
  * Why a separate file: both generators (pod33-generator.ts, bitbuddy-generator.ts) call it after each start and stop.
  *
@@ -23,7 +23,7 @@ export function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
     engine.sourceType = 'test';
     engine.onStatusChange?.({
       type: 'test',
-      label: `POD-33 Tone & ABS-1 Bit Spitter (Dual Concurrent Flows Active)`
+      label: `POD-33 Tone & M452S Bit Spitter (Dual Concurrent Flows Active)`
     });
   } else if (hasPod33) {
     engine.sourceType = 'test';
@@ -37,7 +37,7 @@ export function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
     const cfg = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
     engine.onStatusChange?.({
       type: 'test',
-      label: `ABS-1 Bit Spitter (${cfg.pattern.toUpperCase()} · ${cfg.proMode ? 'PRO' : 'CONS'})`
+      label: `M452S Bit Spitter (${cfg.pattern.toUpperCase()} · ${cfg.proMode ? 'PRO' : 'CONS'})`
     });
   }
 }

@@ -5,12 +5,12 @@
  * - The POD-33 reference tones: four REF modules, to line up to the loudness standards (the REF panel's data is in
  *   pod33-panel.ts). They go to the host's REF TONES tab.
  * - The CBC / Radio-Canada MXL test pattern studio. It goes to the host's MXL tab when the host gives a cbcHost.
- * - The ABS-1 Audio Bit Spitter (bit-set-panel.ts), then the Bit Spitter SET: its 1, 2, 4, 8 and 16-channel flows and
+ * - The M452S Audio Bit Spitter (bit-set-panel.ts), then the Bit Spitter SET: its 1, 2, 4, 8 and 16-channel flows and
  *   their AES67 transmitters (bit-spitter-set-panel.ts, Tap only), then the BATCH: odd flows across the multicast
  *   blocks (bit-spitter-batch-panel.ts, Tap only).
  * - The arpeggio (arpeggio-panel.ts). It goes to the host's ARPEGGIO tab.
  *
- * The POD-33 and ABS-1 state lives in the Web Router (its CH 3 / CH 4 inputs engage them). Thus these panels read and
+ * The POD-33 and M452S state lives in the Web Router (its CH 3 / CH 4 inputs engage them). Thus these panels read and
  * write it through the router.
  *
  * Why a separate file: this file assembles the panels and owns the POD-33 and CBC behaviour; each other panel is its

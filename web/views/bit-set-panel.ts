@@ -1,6 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The ABS-1 Audio Bit Spitter and its ABS-2 XTM extras: two modules. The ABS-1's name is its power key.
+ * The M452S BIT SPITTER (the ABS-1 Audio Bit Spitter) and its XTM EXTRAS: two modules, one model number. The BIT
+ * SPITTER's name is its power key.
  *
  * The ABS-1's own controls (abs1v103.asm PROCESS):
  * - AUDIO LEVEL OFF / −20 / −12 / 0 dBFS; SAMPLE RATE 48K / 44.1K / 32K / EXT; TONE 1KHz / 400Hz;
@@ -8,12 +9,12 @@
  * - CYCLE and INVERT clear B OFF; B OFF clears CYCLE and INVERT.
  * - EXT locks to an AES reference (here: the POD-33 when it runs at 48 kHz).
  *
- * The ABS-2 has the XTM extras that the real unit does not have: SOURCE, LINE FAULT, CHANNEL STATUS
+ * The XTM EXTRAS are what the real unit does not have: SOURCE, LINE FAULT, CHANNEL STATUS
  * (professional / consumer) and DATA (audio / non-audio).
  *
  * The user can set the controls while the unit is off; they apply when it goes on.
  *
- * Why a separate file: the ABS-1 / ABS-2 face is one job. Used by: views/generators-view.ts, index.ts.
+ * Why a separate file: the M452S face is one job. Used by: views/generators-view.ts, index.ts.
  */
 
 import type { GeneratorRouter } from '../host';
@@ -32,7 +33,7 @@ type Opt = StepOpt;
 /** A group of keys on the face: its title, its data attribute and its keys. Why: PANEL and EXTRAS. */
 interface Group { title: string; attr: string; opts: readonly Opt[] }
 
-/** The ABS-1 front panel, left to right. Why: the groups of the ABS-1 module. */
+/** The BIT SPITTER front panel, left to right. Why: the groups of the BIT SPITTER module. */
 const PANEL: Group[] = [
   { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0 dBFS'], ['-12', '-12 dBFS'], ['-20', '-20 dBFS'], ['off', 'Off']] },
   { title: 'TONE', attr: 'bs-tone', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
@@ -40,7 +41,7 @@ const PANEL: Group[] = [
   { title: 'CHANNEL B', attr: 'bs-chb', opts: [['on', 'Normal', 'Channel B as channel A'], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase', ['180 DEG']], ['cycle_invert', 'Cycle + Ø 180°', 'Channel B out of phase, on / off every half second', ['CYC 180']], ['off', 'Muted', 'Channel B muted']] },
   { title: 'VALIDITY', attr: 'bs-valid', opts: [['valid', 'Valid'], ['invalid', 'Invalid', 'Sets the validity bit on the AES stream']] },
 ];
-/** The XTM extras: not on the real unit. Why: the groups of the ABS-2 module. */
+/** The XTM extras: not on the real unit. Why: the groups of the XTM EXTRAS module. */
 const EXTRAS: Group[] = [
   { title: 'SOURCE', attr: 'abb-pat', opts: [...SOURCES, ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)', ['WAV/MP3', 'FILE']]] },
   { title: 'LINE FAULT', attr: 'bs-fault', opts: FAULTS },
@@ -82,13 +83,13 @@ const TWO_ROWS = ['abb-pat', 'bs-fault'];
  */
 const ring = (title: string): QuadGroup => { const g = [...PANEL, ...EXTRAS].find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr, g.title, !TWO_ROWS.includes(g.attr)) }; };
 
-/** The ABS-1 and ABS-2 modules: their HTML, clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
+/** The BIT SPITTER and XTM EXTRAS modules: their HTML, clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSetPanel {
   private boundTo?: HTMLElement;
   private hasFile = false;
   private loading = '';
 
-  /** Decodes a WAV / MP3 at 48 kHz (the decoder resamples), keeps it and plays it. Why: the ABS-2 SOURCE file. */
+  /** Decodes a WAV / MP3 at 48 kHz (the decoder resamples), keeps it and plays it. Why: the XTM EXTRAS SOURCE file. */
   private async loadFile(f: File, root: HTMLElement): Promise<void> {
     this.loading = `loading ${f.name}…`;
     this.paint(root);
@@ -109,22 +110,22 @@ export class BitSetPanel {
     this.paint(root);
   }
 
-  /** Makes the panel on the router. Why: the router owns the ABS-1 state. */
+  /** Makes the panel on the router. Why: the router owns the M452S state. */
   constructor(private router: GeneratorRouter) {}
 
-  /** Gives the HTML of the ABS-1 and ABS-2 modules and the file input. Why: generators-view.ts puts it in the bay. */
+  /** Gives the HTML of the BIT SPITTER and XTM EXTRAS modules and the file input. Why: generators-view.ts puts it in the bay. */
   html(): string {
     return `
       <div class="rc-bs-panel wbs-contents">
-        <!-- Only modules: the ABS-1 (its name is the power key), then the ABS-2: the XTM extras that the real unit does not have (the fault generator). -->
+        <!-- Only modules: the BIT SPITTER (its name is the power key), then the XTM EXTRAS that the real unit does not have (the fault generator). -->
         <section class="wbs-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BIT SPITTER</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M452S</span></div><div class="wbs-mod-does">BIT SPITTER</div>
           ${spitterMeter('wbs-flow-bit-spitter', [0, 1])}
-          <button type="button" id="btnToggleBitSpitter" class="wbs-key wbs-key-power" title="Bit Spitter on / off">ABS-1</button>
+          <button type="button" id="btnToggleBitSpitter" class="wbs-key wbs-key-power" title="Bit Spitter on / off">M452S</button>
           ${quads([[ring('LEVEL dBFS')], [ring('SAMPLE RATE')], [ring('TONE'), ring('VALIDITY')], [ring('CHANNEL B')]])}
         </section>
         <section class="wbs-mod" title="XTM extras: not on the real unit">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-2</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M452S</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
           ${quads([[ring('SOURCE')], [ring('LINE FAULT')], [ring('CHANNEL STATUS')], [ring('DATA')]])}
         </section>
         <input type="file" id="bsFile" accept="audio/*,.wav,.mp3" hidden>
@@ -180,16 +181,16 @@ export class BitSetPanel {
     return null;
   }
 
-  /** Gives the Tap API call of an ABS-1 / ABS-2 key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
+  /** Gives the Tap API call of an M452S key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
   apiOf(el: Element): ApiTarget | null {
     const h = el as HTMLElement;
     if (h.tagName !== 'BUTTON' || !h.closest('.rc-bs-panel')) return null;
     const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
     const extras = !!h.closest('section[title]');
-    const module = extras ? 'ABS-2 Bit Spitter · XTM extras (the fault generator)' : 'ABS-1 Audio Bit Spitter';
+    const module = extras ? 'M452S Bit Spitter · XTM extras (the fault generator)' : 'M452S Audio Bit Spitter';
     const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (MXL67-4)';
     if (h.id === 'btnToggleBitSpitter') {
-      return { module, does, control: 'ABS-1 (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
+      return { module, does, control: 'M452S (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
         body: on ? { active: false } : payload(b, r.extRefLocked), read: '/api/bitbuddy → active' };
     }
     const attr = Object.keys(LIT).find((a) => h.hasAttribute(`data-${a}`));
@@ -206,10 +207,10 @@ export class BitSetPanel {
     const c = this.change(h);
     if (!c || !('patch' in c)) return null;
     const body = { ...payload({ ...b, ...c.patch }, r.extRefLocked), restart: true };
-    // Off: the page keeps it. The body is what POST /api/bitbuddy sends when ABS-1 goes on (a POST switches it on).
+    // Off: the page keeps it. The body is what POST /api/bitbuddy sends when the M452S goes on (a POST switches it on).
     if (!on) {
       return { module, does, control: g.title, value, range, method: 'LOCAL',
-        path: 'kept in the page while ABS-1 is off; ABS-1 on sends it: POST /api/bitbuddy', body, read };
+        path: 'kept in the page while the M452S is off; M452S on sends it: POST /api/bitbuddy', body, read };
     }
     return { module, does, control: g.title, value, range, method: 'POST', path: '/api/bitbuddy', body, read };
   }

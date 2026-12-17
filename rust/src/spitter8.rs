@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The ABS-1 ×4 Bit Spitter, 8 channels: four ABS-1 pairs side by side, one for each AES pair (AES 1/2, 3/4, 5/6, 7/8).
+//! The M452S ×4 Bit Spitter, 8 channels: four M452S pairs side by side, one for each AES pair (AES 1/2, 3/4, 5/6, 7/8).
 //! Each pair is its own `SpitterSynth`, with its own source, level, tone, channel B and line fault. `SpitterBank` is the
 //! same at each width: the Bit Spitter's 1, 2, 4, 8 and 16-channel flows (`SIZES`).
 //!
@@ -58,7 +58,7 @@ impl Pair8 {
 
 /// The flow sizes that the Bit Spitter transmits: 1, 2, 4, 8 and 16 channels.
 ///
-/// Why: the ABS-16 SET has one flow of each size (user: the Bit Spitter set).
+/// Why: the M452S SET has one flow of each size (user: the Bit Spitter set).
 pub const SIZES: [usize; 5] = [1, 2, 4, 8, 16];
 
 /// Gives the AES pairs that a `channels`-channel spitter needs (a 1-channel flow is one pair, channel A only).
@@ -68,7 +68,7 @@ pub fn pairs_for(channels: usize) -> usize {
     channels.div_ceil(2).max(1)
 }
 
-/// A Bit Spitter of any width: `pairs_for(channels)` ABS-1 pairs side by side, one for each AES pair. Each pair is its
+/// A Bit Spitter of any width: `pairs_for(channels)` M452S pairs side by side, one for each AES pair. Each pair is its
 /// own `SpitterSynth` (source, level, tone, channel B, line fault).
 ///
 /// Why: the SET's flows of 1, 2, 4, 8 and 16 channels all use it.

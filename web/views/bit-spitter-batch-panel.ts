@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The ABF-1 BATCH (bit flooding; user, 2026-12-06): the Bit Spitter batch. It spreads odd AES67 flows over the
+ * The M452F BATCH (bit flooding; user, 2026-12-06): the Bit Spitter batch. It spreads odd AES67 flows over the
  * multicast blocks (239.255 / .254 / .253 local, 239.192 / .193 / .195 org, 239.1 / 239.100, 232 SSM, 233.252 and
  * 224.3 ad hoc, 234 unicast-prefix, 228 / 230 reserved). The flows have 1 to 16 channels, 44.1 to 96 kHz, and 125 µs to
  * 4 ms packets; SAP announces each flow.
@@ -42,7 +42,7 @@ const quadOf = (f: BatchFlow): number => {
   return 3;
 };
 
-/** The ABF-1 BATCH module: HTML, click, poll, paint and API card. Why: generators-view.ts puts it in the SPITTERS bay. */
+/** The M452F BATCH module: HTML, click, poll, paint and API card. Why: generators-view.ts puts it in the SPITTERS bay. */
 export class BitSpitterBatchPanel {
   private boundTo?: HTMLElement;
   private st: Batch = { active: false, running: false, flows: [] };
@@ -58,7 +58,7 @@ export class BitSpitterBatchPanel {
   html(): string {
     return `
         <section class="wbs-mod rc-batch-mod" aria-label="Bit Spitter batch">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABF-1</span></div><div class="wbs-mod-does">BATCH</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M452F</span></div><div class="wbs-mod-does">BATCH</div>
           <button type="button" class="wbs-key wbs-key-power" data-batch-power="1" title="The batch: every flow on the network, announced on SAP">BATCH</button>
           <div class="rc-batch-strips"></div>
         </section>`;
@@ -85,7 +85,7 @@ export class BitSpitterBatchPanel {
     const h = el as HTMLElement;
     if (!h.dataset.batchPower || !h.closest('.rc-batch-mod')) return null;
     const on = this.st.active && this.st.running, live = this.st.flows.filter((f) => f.running).length;
-    return { module: 'ABF-1 Bit Flooding BATCH', does: 'Odd AES67 flows across the multicast blocks, 1 to 16 channels, 44.1 to 96 kHz, each announced on SAP',
+    return { module: 'M452F Bit Flooding BATCH', does: 'Odd AES67 flows across the multicast blocks, 1 to 16 channels, 44.1 to 96 kHz, each announced on SAP',
       control: 'BATCH', value: on ? `on, ${live} of ${this.st.flows.length} flows on the wire` : 'off', range: 'active: true | false · quality: good | bad | ugly (all flows)',
       method: 'POST', path: '/api/batch', body: { active: !on }, read: '/api/batch → active, running, flows[].running' };
   }

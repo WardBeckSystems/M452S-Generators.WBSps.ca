@@ -38,10 +38,15 @@ pub use decode::{rate_of, Decoder, Word};
 /// Why: the generators, the reader and the API select a rate by its `key`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rate {
+    /// The name in the API ("29df").
     pub key: &'static str,
+    /// The name of its generator ("TC29").
     pub model: &'static str,
+    /// The frame rate is `num` / `den` each second.
     pub num: u64,
+    /// The lower part of the frame rate.
     pub den: u64,
+    /// True for drop frame labels.
     pub drop: bool,
 }
 
@@ -85,9 +90,13 @@ const SUB: u64 = 8;
 /// A timecode label: hours, minutes, seconds, frames. Why: the words carry it, and the reader gives it back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tc {
+    /// Hours.
     pub h: u32,
+    /// Minutes.
     pub m: u32,
+    /// Seconds.
     pub s: u32,
+    /// Frames.
     pub f: u32,
 }
 
@@ -138,7 +147,9 @@ pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
 /// Why: the Tap's TC generators can carry the date and the time zone (ST 309).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct UserBits {
+    /// The eight groups of 4 bits, group 1 first.
     pub groups: [u8; 8],
+    /// The binary group flags BGF0, BGF1, BGF2.
     pub bgf: [bool; 3],
 }
 
@@ -217,9 +228,11 @@ pub fn word_ub(r: &Rate, tc: Tc, ub: &UserBits) -> [bool; 80] {
 ///
 /// Why: each TC generator flow of the Tap has one.
 pub struct Ltc {
+    /// The frame rate.
     pub rate: Rate,
     /// The user bits that each word carries (`set_user`).
     user: UserBits,
+    /// The sample rate (Hz).
     pub sample_rate: u64,
     frame: u64,
     bits: [bool; 80],

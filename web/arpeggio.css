@@ -1,5 +1,5 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/* ABS-1 Bit Spitter arpeggio (views/arpeggio-panel.ts) on the WBS module contract (XTM docs/MODULE-CONTRACT.md):
+/* M452M arpeggio (views/arpeggio-panel.ts) on the WBS module contract (XTM docs/MODULE-CONTRACT.md):
    a module per channel (its voice, LEVEL, a drum's TUNE / DECAY, then its roll: the keyboard on top, the notes
    falling from it) · TRACKS (the eight meters) · ARP (transport, tempo, note length, song). */
 .rc-arp-panel.wbs-bay .rc-arp-tracks-mod { --wbs-mod-w: 170px; --wbs-mod-max: 200px; }

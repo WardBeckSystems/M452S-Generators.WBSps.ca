@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * Ward-Beck Generators, the browser side: the POD-33, the ABB-1 / ABS-1 Bit Spitter, the test tones and the generator
+ * Ward-Beck Generators, the browser side: the POD-33, the ABB-1 / M452S Bit Spitter, the test tones and the generator
  * views (REF TONES, SPITTERS, ARPEGGIO).
  *
  * Why: the user asked for every test-signal generator in one place, for the XTM and the Tap. This file is the entry:

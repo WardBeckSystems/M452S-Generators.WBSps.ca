@@ -25,7 +25,7 @@ export interface GeneratorEngine {
   stopCurrentSource(): void;
 }
 
-/** The router state that the generators' views change (in the XTM, the Web Router owns it). Why: the POD-33 and ABS-1 state lives in the router. */
+/** The router state that the generators' views change (in the XTM, the Web Router owns it). Why: the POD-33 and M452S state lives in the router. */
 export interface GeneratorRouter {
   pod33Config: Pod33Config;
   /** The four rear AES outputs, each with its own frequency / level / channel (optional for older hosts). */

@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The ABS-1 Bit Spitter arpeggio: an 8-channel song. Each channel is one track: a keyboard note roll 4 bars long (64
+//! The M452M arpeggio: an 8-channel song. Each channel is one track: a keyboard note roll 4 bars long (64
 //! sixteenth steps) and 4 octaves high (48 semitones from `base_midi`), as a small Pro Tools MIDI editor. A song can be
 //! written note by note, or generated from a chord progression (`Song::generate`): bass, two arpeggios, two pad voices,
 //! a melody, a sparkle arpeggio and chord stabs, one for each channel.
@@ -178,7 +178,9 @@ impl Note {
 /// Why: the CH n modules of the face show and change one track each.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
+    /// The name of the track.
     pub name: String,
+    /// The voice that plays it.
     pub wave: Wave,
     /// dBFS; None = muted.
     pub level_db: Option<f64>,
@@ -186,6 +188,7 @@ pub struct Track {
     pub tune_hz: f64,
     /// Drums only: the time to fall 60 dB (ms).
     pub decay_ms: f64,
+    /// Its notes, in any order.
     pub notes: Vec<Note>,
 }
 
@@ -236,9 +239,11 @@ impl Track {
 /// Why: the arpeggio flow plays it; the API gives it to the face and takes it back.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Song {
+    /// The tempo, in beats each minute.
     pub bpm: f64,
     /// The MIDI note of pitch 0 (36 = C2: the roll is C2 … B5).
     pub base_midi: u8,
+    /// The tracks, one for each channel.
     pub tracks: Vec<Track>,
     /// The seed that generated it (0: written by hand).
     pub seed: u64,

@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The settings of the two browser generators: the POD-33 reference tone (`Pod33Config`) and the ABS-1 Bit Spitter
+ * The settings of the two browser generators: the POD-33 reference tone (`Pod33Config`) and the M452S Bit Spitter
  * (`BitBuddyConfig`), with their defaults.
  *
  * Why a separate file: the host (host.ts), both generators and the status line use these shapes. A file of its own
@@ -26,7 +26,7 @@ export interface Pod33Config {
   channelMode: 'stereo' | 'left' | 'right' | 'invert';
 }
 
-/** The settings of the ABS-1 Bit Spitter (and its ABS-2 extras). Why: the Web Router keeps them, and the generator plays them. */
+/** The settings of the M452S Bit Spitter (and its XTM EXTRAS). Why: the Web Router keeps them, and the generator plays them. */
 export interface BitBuddyConfig {
   /** Source: tone, noise, test patterns or a looped WAV / MP3 file. */
   pattern: 'sweep' | 'sweepdown' | 'sweeplin' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';

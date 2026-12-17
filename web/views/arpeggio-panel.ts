@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The ABS-1 Bit Spitter arpeggio: an 8-channel song on its own flow (wbs-flow-bit-spitter-arp) and AES67 transmitter
+ * The M452M arpeggio: an 8-channel song on its own flow (wbs-flow-bit-spitter-arp) and AES67 transmitter
  * (.22).
  *
  * Ten modules (user, 2026-12-07: "one instrument selector and piano roll per channel"):
@@ -106,14 +106,14 @@ export class ArpeggioPanel {
 
   /** Gives the HTML of the ten modules. Why: generators-view.ts puts it in the tab. */
   html(): string {
-    const top = (right = '') => `<div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${right}</span></div>`;
+    const top = '<div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M452M</span></div>'; // One model number: the foot tells the ten modules apart.
     // The label is the key (no icons on the caps): short names, the full name as its title.
     const CAP: Record<string, string> = { sine: 'SIN', triangle: 'TRI', saw: 'SAW', square: 'SQR', pluck: 'PLK', kick: 'KICK', snare: 'SNR', hat_closed: 'CH', hat_open: 'OH' };
     const keys = (list: [string, string, string][]) => list.map(([w, l]) =>
       `<button type="button" class="wbs-key rc-arp-voice" data-arp-wave="${w}" title="${l}">${CAP[w]}</button>`).join('');
     const channel = (i: number) => `
         <section class="wbs-mod rc-arp-ch-mod" data-arp-trk="${i}" style="--arp-hue:${HUES[i]}">
-          ${top()}
+          ${top}
           <div class="rc-arp-name"><b>${i + 1}</b><span></span></div>
           <div class="rc-arp-set" role="group" aria-label="CH ${i + 1} voice">
           <div class="wbs-mod-grp" data-title="TONE"><div class="wbs-keys" style="--wbs-keys:${TONES.length}" role="group" aria-label="Tone">${keys(TONES)}</div></div>
@@ -132,11 +132,11 @@ export class ArpeggioPanel {
         <!-- Only modules (XTM docs/MODULE-CONTRACT.md): one module for each channel (voice, level, its roll), the meters, ARP. -->
         ${Array.from({ length: TRACKS }, (_, i) => channel(i)).join('')}
         <section class="wbs-mod rc-arp-tracks-mod">
-          ${top()}<div class="wbs-mod-does">TRACKS</div>
+          ${top}<div class="wbs-mod-does">TRACKS</div>
           <div class="rc-arp-tracks">${Array.from({ length: TRACKS }, (_, i) => `<div class="rc-arp-vu" data-meter-ch="${i}" title="CH ${i + 1} level"></div>`).join('')}</div>
         </section>
         <section class="wbs-mod">
-          ${top()}<div class="wbs-mod-does">ARP</div>
+          ${top}<div class="wbs-mod-does">ARP</div>
           <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
             <button type="button" class="wbs-key" data-arp="play" title="The song plays">PLAY</button>
             <button type="button" class="wbs-key" data-arp="tx" title="AES67 .22 · 8 ch L24 48k on the network">TX</button></div></div>
@@ -302,7 +302,7 @@ export class ArpeggioPanel {
     const trk = h.closest<HTMLElement>('[data-arp-trk]');
     if (trk) this.sel = +trk.dataset.arpTrk!;
     const s = this.song, d = h.dataset, tr = s?.tracks[this.sel];
-    const module = 'ABS-1 Bit Spitter Arpeggio';
+    const module = 'M452M Arpeggio';
     const does = `An 8-channel song on its own flow (${TX_ID}) and AES67 transmitter (.22); the Audio Tap plays it`;
     const post = (control: string, value: string, range: string, body: Record<string, unknown>, read: string): ApiTarget =>
       ({ module, does, control, value, range, method: 'POST', path: '/api/arpeggio', body, read: `/api/arpeggio → ${read}` });
