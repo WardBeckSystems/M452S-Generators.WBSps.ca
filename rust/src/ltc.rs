@@ -277,18 +277,39 @@ impl Ltc {
         if lvl { LEVEL } else { -LEVEL }
     }
 
+    /// Gives the mean of the SUB levels in sample `s` since midnight. Why: `fill` takes it at each sample with an edge.
+    fn mean(&mut self, s: u64) -> f64 {
+        let mut acc = 0.0;
+        for k in 0..SUB {
+            acc += self.level(s * SUB + k);
+        }
+        acc / SUB as f64
+    }
+
+    /// Gives the number of whole samples from sample `s` to the next edge of a half bit cell (0: the edge is in `s`).
+    /// Why: the level cannot change between two edges, so `fill` does not look at each sub-sample.
+    fn flat(&self, s: u64) -> u64 {
+        // The half cells since midnight = p · fps · 160 / (sample_rate · SUB), as in `level`.
+        let (den, num) = ((self.sample_rate * SUB * self.rate.den) as u128, (self.rate.num * 160) as u128);
+        let p = (s * SUB) as u128;
+        let edge = ((p * num / den + 1) * den).div_ceil(num);
+        ((edge - p) / SUB as u128) as u64
+    }
+
     /// Fills `out.len()` samples, from sample `day_sample` since midnight (it wraps at midnight).
     ///
-    /// Why: the TC flow writes one block at a time, from the house clock.
+    /// Why: the TC flow writes one block at a time, from the house clock. It works from edge to edge (about 10 samples
+    /// at 30 fps): 8 long divisions for each sample made the always-on timecode the first cost of an idle Tap
+    /// (Ward-Beck-Audio-Tap#38). The samples are the same, to the bit.
     pub fn fill(&mut self, day_sample: u64, out: &mut [f64]) {
         let day = DAY_S * self.sample_rate;
-        for (i, o) in out.iter_mut().enumerate() {
+        let mut i = 0;
+        while i < out.len() {
             let s = (day_sample + i as u64) % day;
-            let mut acc = 0.0;
-            for k in 0..SUB {
-                acc += self.level(s * SUB + k);
-            }
-            *o = acc / SUB as f64;
+            let run = self.flat(s).min(day - s).min((out.len() - i) as u64).max(1) as usize;
+            let v = self.mean(s);
+            out[i..i + run].fill(v);
+            i += run;
         }
     }
 
@@ -322,6 +343,26 @@ mod tests {
 
     fn r(key: &str) -> Rate {
         *RATES.iter().find(|r| r.key == key).unwrap()
+    }
+
+    /// `fill` from edge to edge gives the same samples as the mean of each sample, to the bit, at each rate, in blocks of
+    /// any size and over midnight (Ward-Beck-Audio-Tap#38).
+    #[test]
+    fn fill_is_the_mean_of_each_sample() {
+        for rate in RATES {
+            for sr in [44_100u32, 48_000, 96_000] {
+                let day = DAY_S * sr as u64;
+                for (start, n) in [(0, 9_000), (12_345_677, 241), (day - 3_001, 7_000), (day / 2 + 7, 1)] {
+                    let (mut a, mut b) = (Ltc::new(rate, sr), Ltc::new(rate, sr));
+                    let mut out = vec![9.0; n];
+                    a.fill(start, &mut out);
+                    for (i, o) in out.iter().enumerate() {
+                        let want = b.mean((start + i as u64) % day);
+                        assert_eq!(o.to_bits(), want.to_bits(), "{} at {sr} Hz, sample {start} + {i}", rate.key);
+                    }
+                }
+            }
+        }
     }
 
     #[test]
