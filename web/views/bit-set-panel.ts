@@ -188,7 +188,7 @@ export class BitSetPanel {
     const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
     const extras = !!h.closest('section[title]');
     const module = extras ? 'M452S Bit Spitter · XTM extras (the fault generator)' : 'M452S Audio Bit Spitter';
-    const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (MXL67-4)';
+    const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (X67-4)';
     if (h.id === 'btnToggleBitSpitter') {
       return { module, does, control: 'M452S (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
         body: on ? { active: false } : payload(b, r.extRefLocked), read: '/api/bitbuddy → active' };
