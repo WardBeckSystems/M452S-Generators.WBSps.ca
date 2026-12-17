@@ -106,7 +106,7 @@ Open the XTM at [#reftones](https://xtm.wbsps.ca/#reftones), [#generators](https
 
 **M452S Bit Spitter**
 
-1. PUSH the M452S key. The key lights.
+1. PUSH the M452S key until it lights.
 2. SET LEVEL dBFS with BACK and NEXT.
 3. SET CHANNEL B to NORMAL.
 4. WATCH the two bars show the signal.
@@ -122,14 +122,14 @@ Open the XTM at [#reftones](https://xtm.wbsps.ca/#reftones), [#generators](https
 **M452S Bit Spitter Set**
 
 1. SET CHANNELS to the width you need.
-2. PUSH ACTIVE. The flow plays.
+2. PUSH ACTIVE until it lights. The flow plays.
 3. PUSH TX to send it on the network.
 4. SET NETWORK to GOOD.
 5. WATCH the bars, one for each channel.
 
 **M452S Bit Spitter Pair**
 
-1. PUSH the active key on the set module.
+1. PUSH ACTIVE at SET until the key lights.
 2. PICK the module with your pair, AES 1/2.
 3. PICK the signal at SOURCE.
 4. SET LEVEL dBFS with BACK and NEXT.
@@ -153,8 +153,8 @@ Open the XTM at [#reftones](https://xtm.wbsps.ca/#reftones), [#generators](https
 
 **M452M Arpeggio Tracks**
 
-1. PUSH the new key on the arpeggio module.
-2. PUSH the play key beside it.
+1. PUSH NEW on the ARP module.
+2. PUSH PLAY beside it.
 3. WATCH the eight bars move with the song.
 
 **M452M Arpeggio Control**

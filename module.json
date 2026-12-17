@@ -62,7 +62,7 @@
       "engine": { "plugin": "mxl", "device": "bit-spitter" },
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "PUSH the M452S key. The key lights.",
+        "PUSH the M452S key until it lights.",
         "SET LEVEL dBFS with BACK and NEXT.",
         "SET CHANNEL B to NORMAL.",
         "WATCH the two bars show the signal."
@@ -100,7 +100,7 @@
       "io": { "in": "none", "out": "audio" },
       "guide": [
         "SET CHANNELS to the width you need.",
-        "PUSH ACTIVE. The flow plays.",
+        "PUSH ACTIVE until it lights. The flow plays.",
         "PUSH TX to send it on the network.",
         "SET NETWORK to GOOD.",
         "WATCH the bars, one for each channel."
@@ -118,7 +118,7 @@
       "engine": { "plugin": "mxl", "device": "bit-spitter-8" },
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "PUSH the active key on the set module.",
+        "PUSH ACTIVE at SET until the key lights.",
         "PICK the module with your pair, AES 1/2.",
         "PICK the signal at SOURCE.",
         "SET LEVEL dBFS with BACK and NEXT.",
@@ -174,8 +174,8 @@
       "engine": { "plugin": "mxl", "device": "bit-spitter-arp" },
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "PUSH the new key on the arpeggio module.",
-        "PUSH the play key beside it.",
+        "PUSH NEW on the ARP module.",
+        "PUSH PLAY beside it.",
         "WATCH the eight bars move with the song."
       ]
     },
