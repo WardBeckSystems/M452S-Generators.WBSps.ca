@@ -4,16 +4,16 @@
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
 | **POD-33 Reference Tone** | FOUR REFERENCE TONES TO LINE UP LEVELS | [#reftones](https://xtm.wbsps.ca/#reftones) | [POD33](https://github.com/WardBeckSystems/PRODUCTS.PODS/tree/main/POD33) | [wbs-mxl-app](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/blob/main/apps/mxl/src/reftones.rs) |
-| **POD-33A Ascending Shepard Tone** | A TONE THAT GOES UP FOR EVER | [#reftones](https://xtm.wbsps.ca/#reftones) | new; from [POD33](https://github.com/WardBeckSystems/PRODUCTS.PODS/tree/main/POD33) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **POD-33D Descending Shepard Tone** | A TONE THAT GOES DOWN FOR EVER | [#reftones](https://xtm.wbsps.ca/#reftones) | new; from [POD33](https://github.com/WardBeckSystems/PRODUCTS.PODS/tree/main/POD33) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452S Bit Spitter** | AN AES TEST SIGNAL ON ONE PAIR | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452S Bit Spitter Extras** | THE SOURCE AND THE FAULTS OF THE BIT SPITTER | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452S Bit Spitter Set** | ONE FLOW OF 1 TO 16 CHANNELS | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452S Bit Spitter Pair** | ONE AES PAIR OF THE SET | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452F Bit Flooding Batch** | MANY ODD AES67 FLOWS AT ONE TIME | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452M Arpeggio Channel** | ONE TRACK OF THE SONG, WITH ITS NOTES | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452M Arpeggio Tracks** | THE LEVELS OF THE EIGHT CHANNELS | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
-| **M452M Arpeggio Control** | PLAYS AND WRITES THE SONG | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src) |
+| **POD-33A Ascending Shepard Tone** | A TONE THAT GOES UP FOR EVER | [#reftones](https://xtm.wbsps.ca/#reftones) | new; from [POD33](https://github.com/WardBeckSystems/PRODUCTS.PODS/tree/main/POD33) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **POD-33D Descending Shepard Tone** | A TONE THAT GOES DOWN FOR EVER | [#reftones](https://xtm.wbsps.ca/#reftones) | new; from [POD33](https://github.com/WardBeckSystems/PRODUCTS.PODS/tree/main/POD33) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452S Bit Spitter** | AN AES TEST SIGNAL ON ONE PAIR | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452S Bit Spitter Extras** | THE SOURCE AND THE FAULTS OF THE BIT SPITTER | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452S Bit Spitter Set** | ONE FLOW OF 1 TO 16 CHANNELS | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452S Bit Spitter Pair** | ONE AES PAIR OF THE SET | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452F Bit Flooding Batch** | MANY ODD AES67 FLOWS AT ONE TIME | [#generators](https://xtm.wbsps.ca/#generators) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452M Arpeggio Channel** | ONE TRACK OF THE SONG, WITH ITS NOTES | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452M Arpeggio Tracks** | THE LEVELS OF THE EIGHT CHANNELS | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
+| **M452M Arpeggio Control** | PLAYS AND WRITES THE SONG | [#arpeggio](https://xtm.wbsps.ca/#arpeggio) | new; from [M452](https://github.com/WardBeckSystems/MODULES.MONITORING.M452-Oscillator-Module) | [wbs-generators](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 Every Ward-Beck test-signal generator in one place, shared by the XTM and the
@@ -477,7 +477,7 @@ The Tap answers on `http://localhost:8467`. The answers below are from a Tap wit
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-generators`](https://github.com/WardBeckSystems/Ward-Beck-Generators/tree/main/rust/src)
+Crate [`wbs-generators`](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/tree/main/rust/src)
 
 <details>
 <summary>131 public items</summary>
@@ -696,7 +696,7 @@ In `Cargo.toml`:
 
 ```toml
 [dependencies]
-wbs-generators = { git = "https://github.com/WardBeckSystems/Ward-Beck-Generators" }
+wbs-generators = { git = "https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca" }
 ```
 
 The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
