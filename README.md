@@ -167,6 +167,135 @@ Open the XTM at [#reftones](https://xtm.wbsps.ca/#reftones), [#generators](https
 6. WATCH the notes fall in each roll.
 <!-- /made:use -->
 
+## Controls
+
+<!-- made:controls -->
+**POD-33 Reference Tone**
+
+| Control | Kind | Range |
+|---|---|---|
+| Click: write on it, colour it or draw on it | key | – |
+| FREQUENCY L | knob | 0 … 6 |
+| FREQUENCY R | knob | 0 … 6 |
+| LEVEL (dBFS) | knob | 0 … 7 |
+| CHANNEL | knob | 0 … 3 |
+| BEEP | knob | 0 … 7 |
+| BEEP L ONLY | key | – |
+
+**POD-33A Ascending Shepard Tone**
+
+| Control | Kind | Range |
+|---|---|---|
+| SPEED (seconds for one octave) | knob | 0 … 7 |
+| LEVEL of the loudest voice (dBFS), OFF stops the tone | knob | 0 … 7 |
+
+**POD-33D Descending Shepard Tone**
+
+| Control | Kind | Range |
+|---|---|---|
+| SPEED (seconds for one octave) | knob | 0 … 7 |
+| LEVEL of the loudest voice (dBFS), OFF stops the tone | knob | 0 … 7 |
+
+**M452S Bit Spitter**
+
+| Control | Kind |
+|---|---|
+| Bit Spitter on / off | key |
+| LEVEL dBFS: the list | key |
+| BACK: -12 dBFS | key |
+| NEXT: Off | key |
+| SAMPLE RATE: the list | key |
+| BACK: EXT | key |
+| NEXT: 44.1 kHz | key |
+| TONE: the list | key |
+| BACK: 400 Hz | key |
+| NEXT: 400 Hz | key |
+| VALIDITY: the list | key |
+| BACK: Invalid | key |
+| NEXT: Invalid | key |
+| CHANNEL B: the list | key |
+| BACK: Muted | key |
+| NEXT: Cycle | key |
+
+**M452S Bit Spitter Extras**
+
+| Control | Kind |
+|---|---|
+| SOURCE: the list | key |
+| BACK: WAV / MP3… | key |
+| NEXT: Sweep down | key |
+| LINE FAULT: the list | key |
+| BACK: No clock | key |
+| NEXT: Noise | key |
+| CHANNEL STATUS: the list | key |
+| BACK: Consumer | key |
+| NEXT: Consumer | key |
+| DATA: the list | key |
+| BACK: Non-audio | key |
+| NEXT: Non-audio | key |
+
+**M452S Bit Spitter Set**
+
+| Control | Kind |
+|---|---|
+| Bit Spitter flows: the list | key |
+| BACK: 4 ch | key |
+| NEXT: 16 ch | key |
+| Flow quality: the list | key |
+| BACK: Ugly | key |
+| NEXT: Bad | key |
+| ACTIVATE | key |
+| TRANSMIT | key |
+
+**M452S Bit Spitter Pair**
+
+| Control | Kind |
+|---|---|
+| AES 1/2 SOURCE: the list | key |
+| BACK: Min/Max | key |
+| NEXT: Sweep down | key |
+| AES 1/2 LINE FAULT: the list | key |
+| BACK: No clock | key |
+| NEXT: Noise | key |
+| AES 1/2 LEVEL dBFS: the list | key |
+| BACK: -12 dBFS | key |
+| NEXT: Off | key |
+| AES 1/2 TONE: the list | key |
+| BACK: 400 Hz | key |
+| NEXT: 400 Hz | key |
+| AES 1/2 CHANNEL B: the list | key |
+| BACK: Muted | key |
+| NEXT: Cycle | key |
+
+**M452F Bit Flooding Batch**
+
+| Control | Kind |
+|---|---|
+| Needs the TAP | key |
+
+**M452M Arpeggio Channel**
+
+| Control | Kind |
+|---|---|
+| CH 1 voice: tone or drum, level, tune, decay | key |
+
+**M452M Arpeggio Control**
+
+| Control | Kind |
+|---|---|
+| The song plays | key |
+| AES67 .22 · 8 ch L24 48k on the network | key |
+| Slower | key |
+| Faster | key |
+| 1/16 | key |
+| 1/8 | key |
+| 1/4 | key |
+| 1/2 | key |
+| 1 bar | key |
+| Write a new 8-channel song | key |
+| Every track empty | key |
+<!-- /made:controls -->
+
 ## Ins and outs
 
 <!-- made:io -->
