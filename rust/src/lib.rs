@@ -11,6 +11,7 @@
 //! - spitter8.rs: the Bit Spitter banks (1, 2, 4, 8, 16 channels).
 //! - arpeggio.rs (and arpeggio/): the 8-channel arpeggio song and its synth.
 //! - multichannel.rs: the 8-channel test signals (channel ID, diagonal).
+//! - nrc.rs: the NRC time signal (pips, ten seconds of silence, the tone on the mark).
 //! - ltc.rs (and ltc/): SMPTE ST 12-1 LTC, generator and reader.
 //!
 //! Build with it: `examples/use_it.rs`.
@@ -21,6 +22,7 @@ pub mod arpeggio;
 pub mod multichannel;
 pub mod shepard;
 pub mod ltc;
+pub mod nrc;
 mod grains;
 mod tone;
 
