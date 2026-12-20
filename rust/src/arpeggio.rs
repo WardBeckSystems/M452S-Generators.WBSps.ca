@@ -1,10 +1,10 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The M452M arpeggio: an 8-channel song. Each channel is one track: a keyboard note roll 4 bars long (64
-//! sixteenth steps) and 4 octaves high (48 semitones from `base_midi`), as a small Pro Tools MIDI editor. A song can be
+//! sixteenth steps) and 4 octaves high (48 semitones from `base_midi`), as a small Pro Tools MIDI (Musical Instrument Digital Interface) editor. A song can be
 //! written note by note, or generated from a chord progression (`Song::generate`): bass, two arpeggios, two pad voices,
 //! a melody, a sparkle arpeggio and chord stabs, one for each channel.
 //!
-//! `ArpSynth` (arpeggio/synth.rs) plays a song on a loop. The notes of each track are voices with a short attack and
+//! `ArpSynth` (arpeggio/synthesizer.rs) plays a song on a loop. The notes of each track are voices with a short attack and
 //! release (no clicks), in the wave of the track, at its level.
 //!
 //! A track can also be a drum. Its wave is one of the four drum voices (kick, snare, closed hi-hat, open hi-hat). Each
@@ -15,15 +15,15 @@
 //! - hi-hats: six detuned squares (TR-808 ratios) and noise through a high-pass at the tune. Closed is short, open is
 //!   long, and a closed hit chokes each open hat that rings.
 //!
-//! `decay_ms` is the time to fall 60 dB.
+//! `decay_ms` is the time to fall 60 decibels (milliseconds).
 //!
 //! Why: the Bit Spitter's arpeggio (TONES → ARPEGGIO) sends a song on 8 channels, so that each channel of a path has
 //! music to listen to. This file holds the song: its tracks, its notes and the generator. Used by: the Tap's arpeggio
 //! flow (`/api/arpeggio`).
 
 mod drums;
-mod synth;
-pub use synth::ArpSynth;
+mod synthesizer;
+pub use synthesizer::ArpSynth;
 
 /// The bars in a song. Why: the roll is 4 bars long.
 pub const BARS: usize = 4;
@@ -40,7 +40,8 @@ pub const TRACKS: usize = 8;
 
 /// The voice of a track: a tone wave or a drum.
 ///
-/// Why: each track (each channel) has one voice; the face and the API select it by `name`.
+/// Why: each track (each channel) has one voice; the face and the API (application programming interface) select it by
+/// `name`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Wave {
     Sine,
@@ -84,7 +85,7 @@ impl Wave {
         }
     }
 
-    /// Gives the default (tune Hz, decay ms) of a drum; a tone has neither (0, 0). Why: a new drum track starts with them.
+    /// Gives the default (tune in hertz, decay in milliseconds) of a drum; a tone has neither (0, 0). Why: a new drum track starts with them.
     pub fn drum_defaults(self) -> (f64, f64) {
         match self {
             Wave::Kick => (50.0, 300.0),
@@ -95,7 +96,8 @@ impl Wave {
         }
     }
 
-    /// Gives the TUNE range of a drum, in Hz (kick: its pitch, snare: its body, hats: the high-pass). Why: `Track::set_drum` clamps to it.
+    /// Gives the TUNE range of a drum, in hertz (kick: its pitch, snare: its body, hats: the high-pass). Why:
+/// `Track::set_drum` clamps to it.
     pub fn tune_range(self) -> (f64, f64) {
         match self {
             Wave::Kick => (20.0, 200.0),
@@ -121,39 +123,40 @@ impl Wave {
     }
 
     /// Gives the voice of an API name (any case). Why: POST /api/arpeggio sends names.
-    pub fn parse(s: &str) -> Option<Wave> {
-        Wave::ALL.into_iter().find(|w| w.name().eq_ignore_ascii_case(s.trim()))
+    pub fn parse(text: &str) -> Option<Wave> {
+        Wave::ALL.into_iter().find(|wave| wave.name().eq_ignore_ascii_case(text.trim()))
     }
 
-    /// Gives one sample at phase `p` (0 … 1), band-limited enough for test use (PolyBLEP edges).
+    /// Gives one sample at phase `phase` (0 … 1), band-limited enough for test use (polynomial band-limited step edges).
     ///
-    /// Why: the synth (synth.rs) plays the tone voices with it. A drum gives 0 here (drums.rs makes drums).
-    fn at(self, p: f64, dp: f64) -> f64 {
-        let blep = |t: f64| -> f64 {
-            if t < dp {
-                let t = t / dp;
-                t + t - t * t - 1.0
-            } else if t > 1.0 - dp {
-                let t = (t - 1.0) / dp;
-                t * t + t + t + 1.0
+    /// Why: the synthesizer (synthesizer.rs) plays the tone voices with it. A drum gives 0 here (drums.rs makes drums).
+    fn at(self, phase: f64, phase_step: f64) -> f64 {
+        let band_limited_step = |position: f64| -> f64 {
+            if position < phase_step {
+                let fraction = position / phase_step;
+                fraction + fraction - fraction * fraction - 1.0
+            } else if position > 1.0 - phase_step {
+                let fraction = (position - 1.0) / phase_step;
+                fraction * fraction + fraction + fraction + 1.0
             } else {
                 0.0
             }
         };
         match self {
-            Wave::Sine => (std::f64::consts::TAU * p).sin(),
-            Wave::Triangle => 1.0 - 4.0 * (p - 0.5).abs(),
-            Wave::Saw | Wave::Pluck => (2.0 * p - 1.0) - blep(p),
+            Wave::Sine => (std::f64::consts::TAU * phase).sin(),
+            Wave::Triangle => 1.0 - 4.0 * (phase - 0.5).abs(),
+            Wave::Saw | Wave::Pluck => (2.0 * phase - 1.0) - band_limited_step(phase),
             Wave::Square => {
-                let s = if p < 0.5 { 1.0 } else { -1.0 };
-                s + blep(p) - blep((p + 0.5) % 1.0)
+                let level = if phase < 0.5 { 1.0 } else { -1.0 };
+                level + band_limited_step(phase) - band_limited_step((phase + 0.5) % 1.0)
             }
             Wave::Kick | Wave::Snare | Wave::HatClosed | Wave::HatOpen => 0.0,
         }
     }
 }
 
-/// One note on the roll. Why: a track is a list of notes.
+/// One note on the roll (the field names `len` and `vel` are kept: the Tap's arpeggio flow reads them). Why: a track is
+/// a list of notes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
     /// 0 … STEPS-1.
@@ -168,14 +171,15 @@ pub struct Note {
 
 impl Note {
     /// Makes a note, with each value put in its range. Why: the generator and the editor make notes from any numbers.
-    pub fn new(step: usize, len: usize, pitch: usize, vel: f64) -> Note {
-        Note { step: step % STEPS, len: len.clamp(1, STEPS), pitch: pitch.min(PITCHES - 1), vel: vel.clamp(0.0, 1.0) }
+    pub fn new(step: usize, length: usize, pitch: usize, velocity: f64) -> Note {
+        Note { step: step % STEPS, len: length.clamp(1, STEPS), pitch: pitch.min(PITCHES - 1), vel: velocity.clamp(0.0, 1.0) }
     }
 }
 
 /// One track (one channel): its name, voice, level, drum settings and notes.
 ///
-/// Why: the CH n modules of the face show and change one track each.
+/// Why: the channel modules of the face (channel 1 … channel 8) show and change one track each. The field names `level_db`,
+/// `tune_hz` and `decay_ms` are kept: the Tap's arpeggio flow reads and writes them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     /// The name of the track.
@@ -184,9 +188,9 @@ pub struct Track {
     pub wave: Wave,
     /// dBFS; None = muted.
     pub level_db: Option<f64>,
-    /// Drums only: the kick's pitch, the snare's body, the hats' high-pass (Hz).
+    /// Drums only: the kick's pitch, the snare's body, the hats' high-pass (hertz).
     pub tune_hz: f64,
-    /// Drums only: the time to fall 60 dB (ms).
+    /// Drums only: the time to fall 60 decibels (milliseconds).
     pub decay_ms: f64,
     /// Its notes, in any order.
     pub notes: Vec<Note>,
@@ -194,9 +198,9 @@ pub struct Track {
 
 impl Track {
     /// Makes an empty track with the drum defaults of its wave. Why: `Song::empty` makes the eight tracks.
-    pub fn new(name: &str, wave: Wave, level_db: f64) -> Track {
-        let (tune_hz, decay_ms) = wave.drum_defaults();
-        Track { name: name.into(), wave, level_db: Some(level_db), tune_hz, decay_ms, notes: Vec::new() }
+    pub fn new(name: &str, wave: Wave, level_decibels: f64) -> Track {
+        let (tune_hertz, decay_milliseconds) = wave.drum_defaults();
+        Track { name: name.into(), wave, level_db: Some(level_decibels), tune_hz: tune_hertz, decay_ms: decay_milliseconds, notes: Vec::new() }
     }
 
     /// Sets a new wave. A change of wave also sets the tune and decay of the new wave.
@@ -210,26 +214,26 @@ impl Track {
     }
 
     /// Sets the tune and decay of a drum, in their ranges (a tone keeps 0, 0). Why: the TUNE and DECAY controls.
-    pub fn set_drum(&mut self, tune_hz: Option<f64>, decay_ms: Option<f64>) {
+    pub fn set_drum(&mut self, tune_hertz: Option<f64>, decay_milliseconds: Option<f64>) {
         if !self.wave.is_drum() {
             return;
         }
-        let (lo, hi) = self.wave.tune_range();
-        if let Some(t) = tune_hz {
-            self.tune_hz = t.clamp(lo, hi);
+        let (lowest, highest) = self.wave.tune_range();
+        if let Some(tune) = tune_hertz {
+            self.tune_hz = tune.clamp(lowest, highest);
         }
-        if let Some(d) = decay_ms {
-            self.decay_ms = d.clamp(10.0, 2000.0);
+        if let Some(decay) = decay_milliseconds {
+            self.decay_ms = decay.clamp(10.0, 2000.0);
         }
     }
 
     /// Adds a note at that step and pitch, or removes the note that covers them. Why: a click on the roll.
-    pub fn toggle(&mut self, step: usize, pitch: usize, len: usize) {
-        let covers = |n: &Note| n.pitch == pitch && (step + STEPS - n.step) % STEPS < n.len;
-        if let Some(i) = self.notes.iter().position(covers) {
-            self.notes.remove(i);
+    pub fn toggle(&mut self, step: usize, pitch: usize, length: usize) {
+        let covers = |note: &Note| note.pitch == pitch && (step + STEPS - note.step) % STEPS < note.len;
+        if let Some(note_index) = self.notes.iter().position(covers) {
+            self.notes.remove(note_index);
         } else {
-            self.notes.push(Note::new(step, len, pitch, 0.8));
+            self.notes.push(Note::new(step, length, pitch, 0.8));
         }
     }
 }
@@ -239,7 +243,7 @@ impl Track {
 /// Why: the arpeggio flow plays it; the API gives it to the face and takes it back.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Song {
-    /// The tempo, in beats each minute.
+    /// The tempo, in beats each minute (`bpm`; the name is kept, the Tap's arpeggio flow reads it).
     pub bpm: f64,
     /// The MIDI note of pitch 0 (36 = C2: the roll is C2 … B5).
     pub base_midi: u8,
@@ -257,24 +261,24 @@ impl Default for Song {
 }
 
 /// A random generator, xorshift64*. Why: the same seed always gives the same song.
-struct Rng(u64);
-impl Rng {
+struct RandomSource(u64);
+impl RandomSource {
     /// Gives the next 64 random bits. Why: the base of `below` and `chance`.
     fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        let mut state = self.0;
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        self.0 = state;
+        state.wrapping_mul(0x2545_f491_4f6c_dd1d)
     }
-    /// Gives a number in 0 … n-1. Why: a random pick from a list.
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
+    /// Gives a number in 0 … `limit` − 1. Why: a random pick from a list.
+    fn below(&mut self, limit: usize) -> usize {
+        (self.next() % limit.max(1) as u64) as usize
     }
-    /// Is true with the chance `p`. Why: random choices in the generator.
-    fn chance(&mut self, p: f64) -> bool {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64 <= p
+    /// Is true with the chance `probability`. Why: random choices in the generator.
+    fn chance(&mut self, probability: f64) -> bool {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64 <= probability
     }
 }
 
@@ -290,20 +294,20 @@ impl Song {
     ///
     /// Why: the start of `generate`, and a clean roll for the editor.
     pub fn empty() -> Song {
-        let t = |n, w, l| Track::new(n, w, l);
+        let track = |name, wave, level| Track::new(name, wave, level);
         Song {
             bpm: 120.0,
             base_midi: 36,
             seed: 0,
             tracks: vec![
-                t("Bass", Wave::Saw, -6.0),
-                t("Arp", Wave::Square, -12.0),
-                t("Pad", Wave::Sine, -12.0),
-                t("Melody", Wave::Pluck, -4.0),
-                t("Kick", Wave::Kick, -6.0),
-                t("Snare", Wave::Snare, -10.0),
-                t("Closed hat", Wave::HatClosed, -16.0),
-                t("Open hat", Wave::HatOpen, -18.0),
+                track("Bass", Wave::Saw, -6.0),
+                track("Arp", Wave::Square, -12.0),
+                track("Pad", Wave::Sine, -12.0),
+                track("Melody", Wave::Pluck, -4.0),
+                track("Kick", Wave::Kick, -6.0),
+                track("Snare", Wave::Snare, -10.0),
+                track("Closed hat", Wave::HatClosed, -16.0),
+                track("Open hat", Wave::HatOpen, -18.0),
             ],
         }
     }
@@ -313,99 +317,100 @@ impl Song {
     ///
     /// Why: GENERATE writes a new song with one key; the same seed always gives the same song.
     pub fn generate(seed: u64) -> Song {
-        let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+        let mut random = RandomSource(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
         for _ in 0..4 {
-            r.next();
+            random.next();
         }
-        let mut s = Song::empty();
-        s.seed = seed;
-        s.bpm = [96.0, 108.0, 120.0, 128.0][r.below(4)];
-        let key = r.below(12);
-        let scale = if r.chance(0.5) { MAJOR } else { MINOR };
-        let prog = PROGRESSIONS[r.below(PROGRESSIONS.len())];
+        let mut song = Song::empty();
+        song.seed = seed;
+        song.bpm = [96.0, 108.0, 120.0, 128.0][random.below(4)];
+        let key = random.below(12);
+        let scale = if random.chance(0.5) { MAJOR } else { MINOR };
+        let progression = PROGRESSIONS[random.below(PROGRESSIONS.len())];
         // A scale degree (it can be more than 7) as a pitch on the roll in `octave`. Above the top of the roll, it goes
         // down one octave (the same note, not the top key again and again).
-        let deg = |d: usize, octave: usize| -> usize {
-            let mut p = key + scale[d % 7] + 12 * (d / 7) + 12 * octave;
-            while p >= PITCHES {
-                p -= 12;
+        let degree = |scale_degree: usize, octave: usize| -> usize {
+            let mut pitch = key + scale[scale_degree % 7] + 12 * (scale_degree / 7) + 12 * octave;
+            while pitch >= PITCHES {
+                pitch -= 12;
             }
-            p
+            pitch
         };
         let triad = |root: usize| [root, root + 2, root + 4];
         // The groove, the same in each bar: kick, hats in eighths or sixteenths, open hats on off-beats.
-        let kick: &[usize] = [&[0usize, 4, 8, 12][..], &[0, 6, 8, 11][..], &[0, 7, 10][..]][r.below(3)];
-        let hat_every = if r.chance(0.5) { 1 } else { 2 };
-        let open: &[usize] = [&[2usize, 6, 10, 14][..], &[14][..], &[6, 14][..]][r.below(3)];
-        let fill = r.chance(0.6);
-        for (bar, &root) in prog.iter().enumerate() {
-            let b0 = bar * STEPS_PER_BAR;
-            let ch = triad(root);
+        let kick: &[usize] = [&[0usize, 4, 8, 12][..], &[0, 6, 8, 11][..], &[0, 7, 10][..]][random.below(3)];
+        let hat_every = if random.chance(0.5) { 1 } else { 2 };
+        let open: &[usize] = [&[2usize, 6, 10, 14][..], &[14][..], &[6, 14][..]][random.below(3)];
+        let fill = random.chance(0.6);
+        for (bar, &root) in progression.iter().enumerate() {
+            let bar_start = bar * STEPS_PER_BAR;
+            let chord = triad(root);
             // 1 Bass: the root on 1 and on the and-of-2, the fifth on 4.
-            let tb = &mut s.tracks[0].notes;
-            tb.push(Note::new(b0, 3, deg(root, 0), 1.0));
-            tb.push(Note::new(b0 + 6, 2, deg(root, 0), 0.8));
-            tb.push(Note::new(b0 + 12, 3, deg(root + 4, 0), 0.9));
+            let bass_notes = &mut song.tracks[0].notes;
+            bass_notes.push(Note::new(bar_start, 3, degree(root, 0), 1.0));
+            bass_notes.push(Note::new(bar_start + 6, 2, degree(root, 0), 0.8));
+            bass_notes.push(Note::new(bar_start + 12, 3, degree(root + 4, 0), 0.9));
             // 2 Arp: sixteenths up through the chord, two octaves.
-            let up: Vec<usize> = (0..6).map(|i| deg(ch[i % 3] + 7 * (i / 3), 2)).collect();
-            for i in 0..STEPS_PER_BAR {
-                s.tracks[1].notes.push(Note::new(b0 + i, 1, up[i % up.len()], if i % 4 == 0 { 0.9 } else { 0.6 }));
+            let up: Vec<usize> = (0..6).map(|arpeggio_index| degree(chord[arpeggio_index % 3] + 7 * (arpeggio_index / 3), 2)).collect();
+            for step in 0..STEPS_PER_BAR {
+                song.tracks[1].notes.push(Note::new(bar_start + step, 1, up[step % up.len()], if step % 4 == 0 { 0.9 } else { 0.6 }));
             }
             // 3 Pad: the whole chord, held.
-            for &t in &ch {
-                s.tracks[2].notes.push(Note::new(b0, STEPS_PER_BAR, deg(t, 1), 0.6));
+            for &chord_degree in &chord {
+                song.tracks[2].notes.push(Note::new(bar_start, STEPS_PER_BAR, degree(chord_degree, 1), 0.6));
             }
             // 4 Melody: a walk on the scale from a chord tone, in eighths and quarters, with rests.
-            let mut d = ch[r.below(3)] + 7;
-            let mut i = 0;
-            while i < STEPS_PER_BAR {
-                let len = if r.chance(0.35) { 4 } else { 2 };
-                if r.chance(0.8) {
-                    s.tracks[3].notes.push(Note::new(b0 + i, len, deg(d, 2), 0.75));
+            let mut melody_degree = chord[random.below(3)] + 7;
+            let mut step = 0;
+            while step < STEPS_PER_BAR {
+                let length = if random.chance(0.35) { 4 } else { 2 };
+                if random.chance(0.8) {
+                    song.tracks[3].notes.push(Note::new(bar_start + step, length, degree(melody_degree, 2), 0.75));
                 }
-                d = match r.below(4) {
-                    0 => d.saturating_sub(1).max(7),
-                    1 => d + 1,
-                    2 => d.saturating_sub(2).max(7),
-                    _ => d + 2,
+                melody_degree = match random.below(4) {
+                    0 => melody_degree.saturating_sub(1).max(7),
+                    1 => melody_degree + 1,
+                    2 => melody_degree.saturating_sub(2).max(7),
+                    _ => melody_degree + 2,
                 }
                 .min(7 + 9);
-                i += len;
+                step += length;
             }
             // 5-8 Drums (hits: pitch 0).
             let last = bar == BARS - 1;
-            for &st in kick {
-                s.tracks[4].notes.push(Note::new(b0 + st, 1, 0, if st % 4 == 0 { 1.0 } else { 0.8 }));
+            for &step in kick {
+                song.tracks[4].notes.push(Note::new(bar_start + step, 1, 0, if step % 4 == 0 { 1.0 } else { 0.8 }));
             }
-            for &st in &[4usize, 12] {
-                s.tracks[5].notes.push(Note::new(b0 + st, 1, 0, 1.0));
+            for &step in &[4usize, 12] {
+                song.tracks[5].notes.push(Note::new(bar_start + step, 1, 0, 1.0));
             }
             if last && fill {
-                for (st, vel) in [(13usize, 0.55), (14, 0.7), (15, 0.85)] {
-                    s.tracks[5].notes.push(Note::new(b0 + st, 1, 0, vel));
+                for (step, velocity) in [(13usize, 0.55), (14, 0.7), (15, 0.85)] {
+                    song.tracks[5].notes.push(Note::new(bar_start + step, 1, 0, velocity));
                 }
-            } else if r.chance(0.3) {
-                s.tracks[5].notes.push(Note::new(b0 + 7, 1, 0, 0.35));
+            } else if random.chance(0.3) {
+                song.tracks[5].notes.push(Note::new(bar_start + 7, 1, 0, 0.35));
             }
-            for st in (0..STEPS_PER_BAR).step_by(hat_every) {
-                if !open.contains(&st) {
-                    s.tracks[6].notes.push(Note::new(b0 + st, 1, 0, if st % 4 == 0 { 0.9 } else { 0.55 }));
+            for step in (0..STEPS_PER_BAR).step_by(hat_every) {
+                if !open.contains(&step) {
+                    song.tracks[6].notes.push(Note::new(bar_start + step, 1, 0, if step % 4 == 0 { 0.9 } else { 0.55 }));
                 }
             }
-            for &st in open {
-                s.tracks[7].notes.push(Note::new(b0 + st, 1, 0, 0.7));
+            for &step in open {
+                song.tracks[7].notes.push(Note::new(bar_start + step, 1, 0, 0.7));
             }
         }
-        s
+        song
     }
 
-    /// Gives the samples in each sixteenth step at `rate`. Why: the synth's clock, from the tempo (20 … 300 BPM).
+    /// Gives the samples in each sixteenth step at `rate`. Why: the synthesizer's clock, from the tempo (20 … 300 beats a
+    /// minute).
     pub fn samples_per_step(&self, rate: f64) -> f64 {
         rate * 60.0 / self.bpm.clamp(20.0, 300.0) / 4.0
     }
 
-    /// Gives the frequency (Hz) of a pitch on the roll. Why: each tone voice plays at it.
-    pub fn hz(&self, pitch: usize) -> f64 {
+    /// Gives the frequency (hertz) of a pitch on the roll. Why: each tone voice plays at it.
+    pub fn frequency(&self, pitch: usize) -> f64 {
         440.0 * 2f64.powf((self.base_midi as f64 + pitch as f64 - 69.0) / 12.0)
     }
 }
@@ -417,11 +422,11 @@ mod tests {
     #[test]
     fn generated_songs_fill_every_channel() {
         for seed in 1..20 {
-            let s = Song::generate(seed);
-            assert_eq!(s.tracks.len(), TRACKS);
-            for t in &s.tracks {
-                assert!(!t.notes.is_empty(), "seed {seed}: {} has notes", t.name);
-                assert!(t.notes.iter().all(|n| n.step < STEPS && n.pitch < PITCHES && n.len >= 1));
+            let song = Song::generate(seed);
+            assert_eq!(song.tracks.len(), TRACKS);
+            for track in &song.tracks {
+                assert!(!track.notes.is_empty(), "seed {seed}: {} has notes", track.name);
+                assert!(track.notes.iter().all(|note| note.step < STEPS && note.pitch < PITCHES && note.len >= 1));
             }
         }
         assert_eq!(Song::generate(7), Song::generate(7), "same seed, same song");
@@ -430,105 +435,105 @@ mod tests {
 
     #[test]
     fn plays_eight_channels_in_time() {
-        let mut a = ArpSynth::new(Song::generate(3), 48000.0);
+        let mut player = ArpSynth::new(Song::generate(3), 48000.0);
         let mut out = Vec::new();
-        let sps = a.song.samples_per_step(48000.0) as usize;
+        let samples_per_step = player.song.samples_per_step(48000.0) as usize;
         let mut peaks = [0f64; TRACKS];
         // One bar.
-        for _ in 0..(16 * sps / 256 + 1) {
-            a.fill(&mut out, 256);
-            for (c, ch) in out.iter().enumerate() {
-                peaks[c] = peaks[c].max(ch.iter().fold(0.0, |m, v| m.max(v.abs())));
-                assert!(ch.iter().all(|v| v.abs() <= 1.0));
+        for _ in 0..(16 * samples_per_step / 256 + 1) {
+            player.fill(&mut out, 256);
+            for (channel, channel_samples) in out.iter().enumerate() {
+                peaks[channel] = peaks[channel].max(channel_samples.iter().fold(0.0, |largest, sample| largest.max(sample.abs())));
+                assert!(channel_samples.iter().all(|sample| sample.abs() <= 1.0));
             }
         }
-        for (c, p) in peaks.iter().enumerate() {
-            assert!(*p > 0.01, "channel {} silent", c + 1);
+        for (channel, peak) in peaks.iter().enumerate() {
+            assert!(*peak > 0.01, "channel {} silent", channel + 1);
         }
-        assert!(a.step() >= 15 || a.step() == 0, "a bar in: step {}", a.step());
+        assert!(player.step() >= 15 || player.step() == 0, "a bar in: step {}", player.step());
     }
 
     #[test]
     fn muted_track_is_silent_and_toggle_edits() {
-        let mut s = Song::generate(2);
-        s.tracks[0].level_db = None;
-        let mut a = ArpSynth::new(s, 48000.0);
+        let mut song = Song::generate(2);
+        song.tracks[0].level_db = None;
+        let mut player = ArpSynth::new(song, 48000.0);
         let mut out = Vec::new();
-        a.fill(&mut out, 4800);
-        assert!(out[0].iter().all(|v| *v == 0.0));
-        let mut t = Track::new("x", Wave::Sine, -6.0);
-        t.toggle(4, 12, 4);
-        assert_eq!(t.notes, vec![Note::new(4, 4, 12, 0.8)]);
-        t.toggle(6, 12, 1); // inside it: removes
-        assert!(t.notes.is_empty());
-        assert!((Song::empty().hz(33) - 440.0).abs() < 1e-9, "pitch 33 above C2 is A4");
+        player.fill(&mut out, 4800);
+        assert!(out[0].iter().all(|sample| *sample == 0.0));
+        let mut track = Track::new("x", Wave::Sine, -6.0);
+        track.toggle(4, 12, 4);
+        assert_eq!(track.notes, vec![Note::new(4, 4, 12, 0.8)]);
+        track.toggle(6, 12, 1); // inside it: removes
+        assert!(track.notes.is_empty());
+        assert!((Song::empty().frequency(33) - 440.0).abs() < 1e-9, "pitch 33 above C2 is A4");
         assert_eq!(Wave::parse("PLUCK"), Some(Wave::Pluck));
         assert_eq!(Wave::parse("hat_open"), Some(Wave::HatOpen));
     }
 
-    /// Peak and RMS of one channel over `n` samples of a song.
-    fn render(song: Song, ch: usize, n: usize) -> (f64, f64, Vec<f64>) {
-        let mut a = ArpSynth::new(song, 48000.0);
+    /// Peak and RMS (root mean square) of one channel over `sample_count` samples of a song.
+    fn render(song: Song, channel: usize, sample_count: usize) -> (f64, f64, Vec<f64>) {
+        let mut player = ArpSynth::new(song, 48000.0);
         let mut out = Vec::new();
         let mut all = Vec::new();
-        while all.len() < n {
-            a.fill(&mut out, 256);
-            all.extend_from_slice(&out[ch]);
+        while all.len() < sample_count {
+            player.fill(&mut out, 256);
+            all.extend_from_slice(&out[channel]);
         }
-        let peak = all.iter().fold(0f64, |m, v| m.max(v.abs()));
-        let rms = (all.iter().map(|v| v * v).sum::<f64>() / all.len() as f64).sqrt();
-        (peak, rms, all)
+        let peak = all.iter().fold(0f64, |largest, sample| largest.max(sample.abs()));
+        let root_mean_square = (all.iter().map(|sample| sample * sample).sum::<f64>() / all.len() as f64).sqrt();
+        (peak, root_mean_square, all)
     }
 
     fn one_drum(wave: Wave, steps: &[usize]) -> Song {
-        let mut s = Song::empty();
-        for t in s.tracks.iter_mut() {
-            t.notes.clear();
+        let mut song = Song::empty();
+        for track in song.tracks.iter_mut() {
+            track.notes.clear();
         }
-        let tr = &mut s.tracks[4];
-        tr.set_wave(wave);
-        tr.level_db = Some(0.0);
-        for &st in steps {
-            tr.notes.push(Note::new(st, 1, 0, 1.0));
+        let drum_track = &mut song.tracks[4];
+        drum_track.set_wave(wave);
+        drum_track.level_db = Some(0.0);
+        for &step in steps {
+            drum_track.notes.push(Note::new(step, 1, 0, 1.0));
         }
-        s
+        song
     }
 
     #[test]
     fn drums_strike_and_die_away() {
-        for w in Wave::DRUMS {
-            let (peak, rms, all) = render(one_drum(w, &[0]), 4, 48000);
-            assert!(peak > 0.1 && peak < 1.0, "{w:?} peak {peak}");
-            assert!(rms > 0.001, "{w:?} rms {rms}");
+        for wave in Wave::DRUMS {
+            let (peak, root_mean_square, all) = render(one_drum(wave, &[0]), 4, 48000);
+            assert!(peak > 0.1 && peak < 1.0, "{wave:?} peak {peak}");
+            assert!(root_mean_square > 0.001, "{wave:?} root mean square {root_mean_square}");
             // Gone after its decay (and a little more): the tail is silent.
-            let (_, dec) = w.drum_defaults();
-            let end = ((dec / 1000.0 * 1.4) * 48000.0) as usize;
-            assert!(all[end..all.len().min(end + 2000)].iter().all(|v| v.abs() < 1e-3), "{w:?} rings past its decay");
+            let (_, decay) = wave.drum_defaults();
+            let end = ((decay / 1000.0 * 1.4) * 48000.0) as usize;
+            assert!(all[end..all.len().min(end + 2000)].iter().all(|sample| sample.abs() < 1e-3), "{wave:?} rings past its decay");
         }
         // The tune changes a kick: more zero crossings when it is higher.
         let crossings = |tune: f64| {
-            let mut s = one_drum(Wave::Kick, &[0]);
-            s.tracks[4].set_drum(Some(tune), None);
-            let (_, _, all) = render(s, 4, 9600);
-            all[2400..].windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
+            let mut song = one_drum(Wave::Kick, &[0]);
+            song.tracks[4].set_drum(Some(tune), None);
+            let (_, _, all) = render(song, 4, 9600);
+            all[2400..].windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count()
         };
         assert!(crossings(100.0) > crossings(40.0) + 5);
-        let mut t = Track::new("x", Wave::Kick, -6.0);
-        t.set_drum(Some(5.0), Some(1e6));
-        assert_eq!((t.tune_hz, t.decay_ms), (20.0, 2000.0), "clamped");
-        t.set_wave(Wave::HatOpen);
-        assert_eq!((t.tune_hz, t.decay_ms), Wave::HatOpen.drum_defaults());
+        let mut track = Track::new("x", Wave::Kick, -6.0);
+        track.set_drum(Some(5.0), Some(1e6));
+        assert_eq!((track.tune_hz, track.decay_ms), (20.0, 2000.0), "clamped");
+        track.set_wave(Wave::HatOpen);
+        assert_eq!((track.tune_hz, track.decay_ms), Wave::HatOpen.drum_defaults());
     }
 
     #[test]
     fn closed_hat_chokes_the_open_hat() {
-        let mut s = one_drum(Wave::HatOpen, &[0]);
-        let (_, _, free) = render(s.clone(), 4, 48000);
-        s.tracks[5].set_wave(Wave::HatClosed);
-        s.tracks[5].notes.push(Note::new(1, 1, 0, 1.0));
-        let (_, _, choked) = render(s, 4, 48000);
-        let sps = Song::empty().samples_per_step(48000.0) as usize;
-        let tail = |v: &[f64]| v[sps + 1500..sps + 6000].iter().fold(0f64, |m, x| m.max(x.abs()));
+        let mut song = one_drum(Wave::HatOpen, &[0]);
+        let (_, _, free) = render(song.clone(), 4, 48000);
+        song.tracks[5].set_wave(Wave::HatClosed);
+        song.tracks[5].notes.push(Note::new(1, 1, 0, 1.0));
+        let (_, _, choked) = render(song, 4, 48000);
+        let samples_per_step = Song::empty().samples_per_step(48000.0) as usize;
+        let tail = |samples: &[f64]| samples[samples_per_step + 1500..samples_per_step + 6000].iter().fold(0f64, |largest, sample| largest.max(sample.abs()));
         assert!(tail(&free) > 0.02, "the open hat rings on its own");
         assert!(tail(&choked) < 1e-3, "and stops when a closed hat strikes: {}", tail(&choked));
     }

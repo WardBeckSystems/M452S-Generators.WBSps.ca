@@ -946,7 +946,7 @@ To reuse a generator:
 | `rust/src/multichannel.rs` | The 8-channel test signals: channel ID and the diagonal |
 | `rust/src/arpeggio.rs` | The song: waves, notes, tracks, scales and a new song |
 | `rust/src/arpeggio/drums.rs` | The drum voices: kick, snare, hats, the choke |
-| `rust/src/arpeggio/synth.rs` | `ArpSynth`: the song played, one frame at a time |
+| `rust/src/arpeggio/synthesizer.rs` | `ArpSynth`: the song played, one frame at a time |
 | `rust/src/ltc.rs` | The LTC generator: SMPTE ST 12-1 timecode as PCM |
 | `rust/src/ltc/decode.rs` | The LTC decoder: `Word`, `Decoder`, `rate_of` |
 | `web/index.ts` | The entry: the XTM imports only from here |
