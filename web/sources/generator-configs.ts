@@ -10,33 +10,33 @@
  * views/bit-set-panel.ts, views/generators-view.ts, views/pod33-panel.ts.
  */
 
-/** The settings of one POD-33 REF. Why: the Web Router keeps them, and the generator plays them. */
+/** The settings of one POD-33 reference tone. Why: the Web Router keeps them, and the generator plays them. */
 export interface Pod33Config {
   freq: number;            // 100, 400, 1000, 0 (silence).
-  /** Split tone: the right channel's own frequency (e.g. 1 kHz left / 4 kHz right); null = same as left. */
+  /** Split tone: the right channel's own frequency (for example 1 kHz left / 4 kHz right); null = same as left. */
   freqR?: number | null;
   /** Beeps per second (1, 2, 3, 4: a beep every 1/1, 1/2, 1/3, 1/4 s); 0 / absent = steady tone. */
   beep?: number;
   /** Beep the left channel only (the right stays steady): a stereo ident. */
   beepLeft?: boolean;
-  /** Pulses per second (1, 2, 10): a 10 ms burst of a 400 Hz square on each tick of the UTC second; 0 / absent = none. */
+  /** Pulses per second (1, 2, 10): a 10 millisecond burst of a 400 hertz square on each tick of the UTC (Coordinated Universal Time) second; 0 / absent = none. */
   pps?: number;
   levelDb: number;         // 0, -6, -12, -14, -18, -20, -24, -40, -50, -60, -100 (off).
   refClock: 'video' | 'aes' | 'int48' | 'int96';
   channelMode: 'stereo' | 'left' | 'right' | 'invert';
 }
 
-/** The settings of the M452S Bit Spitter (and its XTM EXTRAS). Why: the Web Router keeps them, and the generator plays them. */
+/** The settings of the M452S Bit Spitter (and its XTM (Ward-Beck XTM console) `EXTRAS`). Why: the Web Router keeps them, and the generator plays them. */
 export interface BitBuddyConfig {
-  /** Source: tone, noise, test patterns or a looped WAV / MP3 file. */
+  /** Source: tone, noise, test patterns or a looped WAV (Waveform Audio File Format) / MP3 file. */
   pattern: 'sweep' | 'sweepdown' | 'sweeplin' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
   sampleRate: 48000 | 44100 | 32000 | 96000;
   proMode: boolean;            // true = Professional AES3, false = Consumer S/PDIF.
-  audioData: 'audio' | 'data'; // PCM audio or a non-audio bitstream.
+  audioData: 'audio' | 'data'; // PCM (pulse-code modulation) audio or a non-audio bitstream.
   /* The ABS-1 Bit Spitter front panel (abs1v103.asm PROCESS). */
   level: 0 | -12 | -20 | null; // AUDIO LEVEL lamps: 0 / -12 / -20 dBFS, null = OFF.
-  tone: 1000 | 400;            // TONE: 1KHz / 400Hz.
-  ext: boolean;                // SAMPLE RATE at EXT (lock to an AES reference).
+  tone: 1000 | 400;            // `TONE`: 1 kHz / 400 hertz.
+  ext: boolean;                // `SAMPLE RATE` at `EXT` (external: lock to an AES (Audio Engineering Society) reference).
   cycle: boolean;              // CHB CYCLE: channel B on/off each ~0.5 s.
   invert: boolean;             // CHB INVERT: channel B out of phase.
   bOff: boolean;               // CHB OFF: channel B muted.
@@ -47,10 +47,10 @@ export interface BitBuddyConfig {
   fileName?: string;
 }
 
-/** The POD-33 at the start: 1 kHz at −18 dBFS, stereo. Why: a REF that the host has not set. */
+/** The POD-33 at the start: 1 kHz at −18 dBFS, stereo. Why: a reference tone that the host has not set. */
 export const DEFAULT_POD33_CONFIG: Pod33Config = {
   freq: 1000,
-  levelDb: -18, // Ward-Beck EBU standard 0 VU calibration.
+  levelDb: -18, // Ward-Beck EBU (European Broadcasting Union) standard 0 VU (Volume Unit) calibration.
   refClock: 'int48',
   channelMode: 'stereo'
 };

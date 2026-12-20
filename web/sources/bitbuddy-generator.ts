@@ -5,7 +5,7 @@
  * Why a separate file: the Bit Spitter is a different generator from the POD-33 (pod33-generator.ts). The two run at
  * the same time, each on its own nodes.
  *
- * Used by: pod33-generator.ts (re-exports it), views/bit-set-panel.ts (the file), the XTM's audio engine (through
+ * Used by: pod33-generator.ts (re-exports it), views/bit-set-panel.ts (the file), the XTM's (Ward-Beck XTM console) audio engine (through
  * `pod33Gen` in index.ts).
  */
 
@@ -16,10 +16,10 @@ import { SpitterSynth } from './spitter-synth';
 import { DEFAULT_BITBUDDY_CONFIG, type BitBuddyConfig } from './generator-configs';
 import { updateGeneratorEngineStatus } from './generator-status';
 
-/** The looped file that the Bit Spitter plays (pattern 'file'), decoded by the page. Why: the XTM EXTRAS SOURCE WAV / MP3. */
+/** The looped file that the Bit Spitter plays (pattern 'file'), decoded by the page. Why: the XTM `EXTRAS` `SOURCE` WAV (Waveform Audio File Format) / MP3. */
 let spitterFile: { l: Float32Array; r: Float32Array; rate: number } | null = null;
 /** Sets the looped file (null: none). Why: bit-set-panel.ts decodes a file and gives it here. */
-export function setSpitterFile(f: { l: Float32Array; r: Float32Array; rate: number } | null): void { spitterFile = f; }
+export function setSpitterFile(file: { l: Float32Array; r: Float32Array; rate: number } | null): void { spitterFile = file; }
 
 /**
  * Starts the ABB-1 Audio Bit Buddy / M452S Bit Spitter with `config`. It stops a Bit Spitter that plays, and leaves
@@ -28,40 +28,40 @@ export function setSpitterFile(f: { l: Float32Array; r: Float32Array; rate: numb
  * Why: the Web Router starts the Bit Spitter when the M452S goes on. Before the first click, the start waits until the
  * AudioContext runs (when-running.ts).
  */
-export function startBitBuddyGenerator(engine: GeneratorEngine, config: BitBuddyConfig = DEFAULT_BITBUDDY_CONFIG): void {
+export function startBitBuddyGenerator(engine: GeneratorEngine, bitBuddySettings: BitBuddyConfig = DEFAULT_BITBUDDY_CONFIG): void {
   hooks.resumeAudio(engine.ctx);
-  if (whenRunning(engine, 'bitbuddy', () => startBitBuddyGenerator(engine, config))) return;
+  if (whenRunning(engine, 'bitbuddy', () => startBitBuddyGenerator(engine, bitBuddySettings))) return;
   const bus = hooks.ensureAudioGraph(engine);
-  const ctx = engine.ctx;
-  if (!ctx || !bus) return;
+  const audioContext = engine.ctx;
+  if (!audioContext || !bus) return;
 
   // Stop the Bit Buddy node that plays. Do not stop the POD-33.
   stopBitBuddyGenerator(engine, false);
   if (engine.mxlFeed) { engine.mxlFeed.stop(); engine.mxlFeed = null; }
 
   engine.sourceType = 'test';
-  engine.testType = `bitbuddy_${config.pattern}`;
+  engine.testType = `bitbuddy_${bitBuddySettings.pattern}`;
 
   // SpitterSynth makes all of it (source, channel B, the line fault) sample by sample. The Tap runs the same code in
   // Rust.
-  const synth = new SpitterSynth({
-    pattern: config.pattern, level: config.level, tone: config.tone, cycle: config.cycle, invert: config.invert,
-    bOff: config.bOff, muted: config.ext, fault: config.fault ?? 'clean', file: spitterFile,
-  }, ctx.sampleRate);
-  const proc = ctx.createScriptProcessor(2048, 0, 2);
-  proc.onaudioprocess = (e) => {
-    const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
-    for (let i = 0; i < l.length; i++) { const [a, b] = synth.next(); l[i] = a; r[i] = b; }
+  const synthesizer = new SpitterSynth({
+    pattern: bitBuddySettings.pattern, level: bitBuddySettings.level, tone: bitBuddySettings.tone, cycle: bitBuddySettings.cycle, invert: bitBuddySettings.invert,
+    bOff: bitBuddySettings.bOff, muted: bitBuddySettings.ext, fault: bitBuddySettings.fault ?? 'clean', file: spitterFile,
+  }, audioContext.sampleRate);
+  const processor = audioContext.createScriptProcessor(2048, 0, 2);
+  processor.onaudioprocess = (audioEvent) => {
+    const leftChannel = audioEvent.outputBuffer.getChannelData(0), rightChannel = audioEvent.outputBuffer.getChannelData(1);
+    for (let sampleIndex = 0; sampleIndex < leftChannel.length; sampleIndex++) { const [leftSample, rightSample] = synthesizer.next(); leftChannel[sampleIndex] = leftSample; rightChannel[sampleIndex] = rightSample; }
   };
-  const merger = proc;
-  const masterGain = ctx.createGain();
+  const merger = processor;
+  const masterGain = audioContext.createGain();
   masterGain.gain.value = 0.5;
   const extras: AudioScheduledSourceNode[] = [];
   const sourceNode: OscillatorNode | AudioBufferSourceNode | null = null;
   merger.connect(masterGain);
   masterGain.connect(bus);
 
-  (engine as any).bitBuddyNode = { source: sourceNode, extras, merger, masterGain, config };
+  (engine as any).bitBuddyNode = { source: sourceNode, extras, merger, masterGain, config: bitBuddySettings };
   if (!(engine as any).pod33Node) {
     (engine as any).testOsc = sourceNode;
     (engine as any).testGain = masterGain;
@@ -83,8 +83,8 @@ export function stopBitBuddyGenerator(engine: GeneratorEngine, notify = true): v
       try { node.source.stop(); } catch (_) {}
       try { node.source.disconnect(); } catch (_) {}
     }
-    for (const x of node.extras || []) {
-      try { x.stop(); } catch (_) {}
+    for (const extraNode of node.extras || []) {
+      try { extraNode.stop(); } catch (_) {}
     }
     if (node.masterGain) {
       try { node.masterGain.disconnect(); } catch (_) {}
