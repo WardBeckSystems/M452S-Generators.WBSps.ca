@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The M452S ×4 Bit Spitter, 8 channels: four M452S pairs side by side, one for each AES pair (AES 1/2, 3/4, 5/6, 7/8).
+//! The M452S ×4 Bit Spitter, 8 channels: four M452S pairs side by side, one for each AES (Audio Engineering Society) pair (AES 1/2, 3/4, 5/6, 7/8).
 //! Each pair is its own `SpitterSynth`, with its own source, level, tone, channel B and line fault. `SpitterBank` is the
 //! same at each width: the Bit Spitter's 1, 2, 4, 8 and 16-channel flows (`SIZES`).
 //!
@@ -15,16 +15,18 @@ pub const PAIRS: usize = 4;
 /// The channels out (two for each pair). Why: see PAIRS.
 pub const CHANNELS: usize = 2 * PAIRS;
 
-/// The front-panel settings of one pair, as the panel and the Tap's API send them.
+/// The front-panel settings of one pair, as the panel and the Tap's API (application programming interface) send them.
+/// The field names `level_db`, `tone_hz` and `ch_b` are kept: the Tap's MXL (Media eXchange Layer) application builds
+/// and reads them.
 ///
-/// Why: the API's words (ch_b: same | cycle | invert | off) differ from `SpitterParams`; `params` changes them.
+/// Why: the API's words (ch_b, channel B: same | cycle | invert | off) differ from `SpitterParams`; `params` changes them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pair8 {
     /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax
     pub pattern: String,
     /// dBFS; None = OFF.
     pub level_db: Option<f64>,
-    /// The TONE frequency (Hz).
+    /// The TONE frequency (hertz).
     pub tone_hz: f64,
     /// same | cycle | invert | off
     pub ch_b: String,
@@ -35,13 +37,13 @@ pub struct Pair8 {
 impl Default for Pair8 {
     /// The same start as `SpitterParams::default`, channel B the same. Why: a pair that the caller does not give.
     fn default() -> Self {
-        let p = SpitterParams::default();
-        Pair8 { pattern: p.pattern, level_db: p.level, tone_hz: p.tone, ch_b: "same".into(), fault: p.fault }
+        let defaults = SpitterParams::default();
+        Pair8 { pattern: defaults.pattern, level_db: defaults.level, tone_hz: defaults.tone, ch_b: "same".into(), fault: defaults.fault }
     }
 }
 
 impl Pair8 {
-    /// Gives the `SpitterParams` that this pair plays. Why: `SpitterBank` makes each synth from them.
+    /// Gives the `SpitterParams` that this pair plays. Why: `SpitterBank` makes each synthesizer from them.
     pub fn params(&self) -> SpitterParams {
         SpitterParams {
             pattern: self.pattern.clone(),
@@ -73,7 +75,7 @@ pub fn pairs_for(channels: usize) -> usize {
 ///
 /// Why: the SET's flows of 1, 2, 4, 8 and 16 channels all use it.
 pub struct SpitterBank {
-    sr: f64,
+    sample_rate: f64,
     channels: usize,
     pairs: Vec<SpitterSynth>,
 }
@@ -84,11 +86,11 @@ impl SpitterBank {
     /// Why: the Tap starts each SET flow with its saved pairs.
     pub fn new(pairs: &[Pair8], channels: usize, sample_rate: f64) -> Self {
         let channels = channels.max(1);
-        let d = Pair8::default();
+        let default_pair = Pair8::default();
         SpitterBank {
-            sr: sample_rate,
+            sample_rate,
             channels,
-            pairs: (0..pairs_for(channels)).map(|i| SpitterSynth::new(pairs.get(i).unwrap_or(&d).params(), sample_rate)).collect(),
+            pairs: (0..pairs_for(channels)).map(|pair_index| SpitterSynth::new(pairs.get(pair_index).unwrap_or(&default_pair).params(), sample_rate)).collect(),
         }
     }
 
@@ -102,12 +104,13 @@ impl SpitterBank {
         self.pairs.len()
     }
 
-    /// Sets new settings for pair `i`. That pair starts again; the other pairs continue. An index out of range is ignored.
+    /// Sets new settings for pair `pair_index`. That pair starts again; the other pairs continue. An index out of range is
+    /// ignored.
     ///
     /// Why: a change on one module of the SET must not interrupt the other pairs.
-    pub fn set_pair(&mut self, i: usize, p: &Pair8) {
-        if i < self.pairs.len() {
-            self.pairs[i] = SpitterSynth::new(p.params(), self.sr);
+    pub fn set_pair(&mut self, pair_index: usize, pair: &Pair8) {
+        if pair_index < self.pairs.len() {
+            self.pairs[pair_index] = SpitterSynth::new(pair.params(), self.sample_rate);
         }
     }
 
@@ -115,30 +118,30 @@ impl SpitterBank {
     ///
     /// Why: interleaved output for a caller that writes frame by frame.
     pub fn next_into(&mut self, out: &mut [f64]) {
-        for (i, s) in self.pairs.iter_mut().enumerate() {
-            let (a, b) = s.next();
-            if let Some(o) = out.get_mut(2 * i) {
-                *o = a;
+        for (pair_index, synthesizer) in self.pairs.iter_mut().enumerate() {
+            let (first_channel, second_channel) = synthesizer.next();
+            if let Some(output) = out.get_mut(2 * pair_index) {
+                *output = first_channel;
             }
-            if let Some(o) = out.get_mut(2 * i + 1) {
-                *o = b;
+            if let Some(output) = out.get_mut(2 * pair_index + 1) {
+                *output = second_channel;
             }
         }
     }
 
-    /// Writes `n` frames, planar: one Vec for each channel (`out` is resized to the bank's channels).
+    /// Writes `frame_count` frames, planar: one vector for each channel (`out` is resized to the bank's channels).
     ///
     /// Why: the Tap's flows write planar blocks.
-    pub fn fill(&mut self, out: &mut Vec<Vec<f64>>, n: usize) {
+    pub fn fill(&mut self, out: &mut Vec<Vec<f64>>, frame_count: usize) {
         out.resize(self.channels, Vec::new());
-        for ch in out.iter_mut() {
-            ch.resize(n, 0.0);
+        for channel_samples in out.iter_mut() {
+            channel_samples.resize(frame_count, 0.0);
         }
-        let mut f = vec![0.0; self.channels];
-        for k in 0..n {
-            self.next_into(&mut f);
-            for (c, v) in f.iter().enumerate() {
-                out[c][k] = *v;
+        let mut frame = vec![0.0; self.channels];
+        for frame_index in 0..frame_count {
+            self.next_into(&mut frame);
+            for (channel, value) in frame.iter().enumerate() {
+                out[channel][frame_index] = *value;
             }
         }
     }
@@ -157,9 +160,10 @@ impl Spitter8 {
         Spitter8 { bank: SpitterBank::new(pairs, CHANNELS, sample_rate) }
     }
 
-    /// Sets new settings for pair `i` (0..4). That pair starts again; the other pairs continue. Why: see `SpitterBank::set_pair`.
-    pub fn set_pair(&mut self, i: usize, p: &Pair8) {
-        self.bank.set_pair(i, p)
+    /// Sets new settings for pair `pair_index` (0..4). That pair starts again; the other pairs continue. Why: see
+    /// `SpitterBank::set_pair`.
+    pub fn set_pair(&mut self, pair_index: usize, pair: &Pair8) {
+        self.bank.set_pair(pair_index, pair)
     }
 
     /// Gives one 8-channel frame: [AES1 A, AES1 B, AES2 A, AES2 B, …]. Why: see `SpitterBank::next_into`.
@@ -169,12 +173,12 @@ impl Spitter8 {
         out
     }
 
-    /// Writes `n` frames, planar: one Vec for each channel. Why: see `SpitterBank::fill`.
-    pub fn fill(&mut self, out: &mut [Vec<f64>; CHANNELS], n: usize) {
-        let mut v = out.to_vec();
-        self.bank.fill(&mut v, n);
-        for (o, c) in out.iter_mut().zip(v) {
-            *o = c;
+    /// Writes `frame_count` frames, planar: one vector for each channel. Why: see `SpitterBank::fill`.
+    pub fn fill(&mut self, out: &mut [Vec<f64>; CHANNELS], frame_count: usize) {
+        let mut channels = out.to_vec();
+        self.bank.fill(&mut channels, frame_count);
+        for (output, channel_samples) in out.iter_mut().zip(channels) {
+            *output = channel_samples;
         }
     }
 }
@@ -183,8 +187,8 @@ impl Spitter8 {
 mod tests {
     use super::*;
 
-    fn pair(pattern: &str, level: Option<f64>, ch_b: &str, fault: &str) -> Pair8 {
-        Pair8 { pattern: pattern.into(), level_db: level, tone_hz: 1000.0, ch_b: ch_b.into(), fault: fault.into() }
+    fn pair(pattern: &str, level: Option<f64>, second_channel_mode: &str, fault: &str) -> Pair8 {
+        Pair8 { pattern: pattern.into(), level_db: level, tone_hz: 1000.0, ch_b: second_channel_mode.into(), fault: fault.into() }
     }
 
     #[test]
@@ -195,11 +199,11 @@ mod tests {
             pair("tone", None, "same", "clean"),
             pair("prbs", Some(-20.0), "same", "noclock"),
         ];
-        let mut s = Spitter8::new(&pairs, 48000.0);
-        let out: Vec<[f64; 8]> = (0..4800).map(|_| s.next()).collect();
-        let peak = |c: usize| out.iter().map(|f| f[c].abs()).fold(0.0, f64::max);
+        let mut spitter = Spitter8::new(&pairs, 48000.0);
+        let out: Vec<[f64; 8]> = (0..4800).map(|_| spitter.next()).collect();
+        let peak = |channel: usize| out.iter().map(|frame| frame[channel].abs()).fold(0.0, f64::max);
         assert!((peak(0) - 0.1).abs() < 0.002, "AES 1 A at -20 dBFS: {}", peak(0));
-        assert!(out.iter().all(|f| (f[0] + f[1]).abs() < 1e-12), "AES 1 B inverted");
+        assert!(out.iter().all(|frame| (frame[0] + frame[1]).abs() < 1e-12), "AES 1 B inverted");
         assert!((peak(2) - 1.0).abs() < 0.002, "AES 2 A at 0 dBFS: {}", peak(2));
         assert_eq!(peak(3), 0.0, "AES 2 B off");
         assert_eq!(peak(4) + peak(5), 0.0, "AES 3 level OFF");
@@ -208,56 +212,56 @@ mod tests {
 
     #[test]
     fn a_pair_matches_the_stereo_spitter() {
-        let p = pair("pink", Some(-12.0), "cycle", "badeq");
-        let mut s8 = Spitter8::new(&[Pair8::default(), Pair8::default(), p.clone(), Pair8::default()], 48000.0);
-        let mut s2 = SpitterSynth::new(p.params(), 48000.0);
+        let third = pair("pink", Some(-12.0), "cycle", "badeq");
+        let mut eight_channels = Spitter8::new(&[Pair8::default(), Pair8::default(), third.clone(), Pair8::default()], 48000.0);
+        let mut stereo = SpitterSynth::new(third.params(), 48000.0);
         for _ in 0..48000 {
-            let f = s8.next();
-            assert_eq!((f[4], f[5]), s2.next());
+            let frame = eight_channels.next();
+            assert_eq!((frame[4], frame[5]), stereo.next());
         }
     }
 
     #[test]
     fn set_pair_and_fill() {
         let prbs = pair("prbs", Some(-20.0), "same", "clean");
-        let mut s = Spitter8::new(&[prbs.clone(), prbs.clone(), prbs.clone(), prbs], 48000.0);
-        s.set_pair(1, &pair("minmax", Some(0.0), "same", "clean"));
-        s.set_pair(9, &pair("minmax", Some(0.0), "same", "clean")); // out of range: ignored
+        let mut spitter = Spitter8::new(&[prbs.clone(), prbs.clone(), prbs.clone(), prbs], 48000.0);
+        spitter.set_pair(1, &pair("minmax", Some(0.0), "same", "clean"));
+        spitter.set_pair(9, &pair("minmax", Some(0.0), "same", "clean")); // out of range: ignored
         let mut out: [Vec<f64>; 8] = Default::default();
-        s.fill(&mut out, 256);
-        assert!(out.iter().all(|c| c.len() == 256));
-        assert!(out[2].iter().all(|v| v.abs() == 0.95) && out[3] == out[2]);
-        assert!(out[0].iter().all(|v| v.abs() == 0.35), "PRBS on AES 1");
+        spitter.fill(&mut out, 256);
+        assert!(out.iter().all(|channel_samples| channel_samples.len() == 256));
+        assert!(out[2].iter().all(|sample| sample.abs() == 0.95) && out[3] == out[2]);
+        assert!(out[0].iter().all(|sample| sample.abs() == 0.35), "PRBS (pseudo-random binary sequence) on AES 1");
     }
 
     #[test]
     fn banks_of_every_size() {
-        for &n in &SIZES {
-            let p = pair("tone", Some(0.0), "invert", "clean");
-            let mut b = SpitterBank::new(&vec![p; pairs_for(n)], n, 48000.0);
-            assert_eq!((b.channels(), b.pair_count()), (n, n.div_ceil(2)));
+        for &channel_count in &SIZES {
+            let tone = pair("tone", Some(0.0), "invert", "clean");
+            let mut bank = SpitterBank::new(&vec![tone; pairs_for(channel_count)], channel_count, 48000.0);
+            assert_eq!((bank.channels(), bank.pair_count()), (channel_count, channel_count.div_ceil(2)));
             let mut out = Vec::new();
-            b.fill(&mut out, 480);
-            assert_eq!(out.len(), n);
-            for (c, ch) in out.iter().enumerate() {
-                let peak = ch.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-                assert!((peak - 1.0).abs() < 0.01, "{n} ch, channel {c}: {peak}");
+            bank.fill(&mut out, 480);
+            assert_eq!(out.len(), channel_count);
+            for (channel, channel_samples) in out.iter().enumerate() {
+                let peak = channel_samples.iter().fold(0.0f64, |largest, sample| largest.max(sample.abs()));
+                assert!((peak - 1.0).abs() < 0.01, "{channel_count} channels, channel {channel}: {peak}");
             }
-            if n > 1 {
-                assert!(out[0].iter().zip(&out[1]).all(|(a, b)| (a + b).abs() < 1e-12), "{n} ch: B inverted");
+            if channel_count > 1 {
+                assert!(out[0].iter().zip(&out[1]).all(|(first_channel, second_channel)| (first_channel + second_channel).abs() < 1e-12), "{channel_count} channels: B inverted");
             }
         }
     }
 
     #[test]
     fn one_channel_is_pair_one_a() {
-        let p = pair("pink", Some(-12.0), "same", "noise");
-        let mut b = SpitterBank::new(&[p.clone()], 1, 48000.0);
-        let mut s2 = SpitterSynth::new(p.params(), 48000.0);
-        let mut f = [0.0];
+        let pink = pair("pink", Some(-12.0), "same", "noise");
+        let mut bank = SpitterBank::new(&[pink.clone()], 1, 48000.0);
+        let mut stereo = SpitterSynth::new(pink.params(), 48000.0);
+        let mut frame = [0.0];
         for _ in 0..4800 {
-            b.next_into(&mut f);
-            assert_eq!(f[0], s2.next().0);
+            bank.next_into(&mut frame);
+            assert_eq!(frame[0], stereo.next().0);
         }
     }
 }
