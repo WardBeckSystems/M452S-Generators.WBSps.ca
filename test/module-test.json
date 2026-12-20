@@ -1,6 +1,6 @@
 {
   "views": [
-    {"view": "reftones", "models": ["POD-33", "POD-33A", "POD-33D"], "minModules": 7},
+    {"view": "reftones", "models": ["POD-33", "POD-33A", "POD-33D", "M446"], "minModules": 8, "selectors": {".mc-ot157 .mc-knob": 4}},
     {"view": "generators", "minModules": 8, "models": ["M452S", "M452F"]},
     {"view": "arpeggio", "minModules": 10, "models": ["M452M"], "selectors": {".rc-arp-roll": 8}}
   ],

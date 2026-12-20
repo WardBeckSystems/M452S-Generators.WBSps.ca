@@ -58,15 +58,15 @@
       "view": "reftones",
       "archive": null,
       "from": null,
-      "homage": "McCurdy OT157",
       "core": { "repo": "WardBeckSystems/M452S-Generators.WBSps.ca", "path": "web/views/ot157-panel.ts", "crate": null },
       "engine": null,
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "TURN RANGE to x100 and FREQUENCY to 10: 1 kHz.",
-        "TURN OUTPUT LEVEL to 0 (0 dBu = -18 dBFS).",
-        "PUSH the toggle to ON. The tone plays here.",
-        "WATCH the edgewise meter show the level sent."
+        "SET RANGE to x100, FREQUENCY to 10.",
+        "TURN OUTPUT LEVEL to 0 dBu.",
+        "PUSH the toggle up to ON.",
+        "LISTEN to the tone on this computer.",
+        "WATCH the meter show the level."
       ]
     },
     {
