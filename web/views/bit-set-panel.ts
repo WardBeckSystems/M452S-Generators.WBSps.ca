@@ -1,13 +1,13 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The M452S BIT SPITTER (the ABS-1 Audio Bit Spitter) and its XTM EXTRAS: two modules, one model number. The BIT
+ * The M452S BIT SPITTER (the ABS-1 Audio Bit Spitter) and its XTM (Ward-Beck XTM console) `EXTRAS`: two modules, one model number. The BIT
  * SPITTER's name is its power key.
  *
  * The ABS-1's own controls (abs1v103.asm PROCESS):
- * - AUDIO LEVEL OFF / −20 / −12 / 0 dBFS; SAMPLE RATE 48K / 44.1K / 32K / EXT; TONE 1KHz / 400Hz;
+ * - AUDIO LEVEL OFF / −20 / −12 / 0 dBFS; SAMPLE RATE 48K / 44.1K / 32K / `EXT`; TONE 1 kHz / 400 hertz;
  *   CHB CYCLE / INVERT / OFF; INVALID sets the validity bit.
  * - CYCLE and INVERT clear B OFF; B OFF clears CYCLE and INVERT.
- * - EXT locks to an AES reference (here: the POD-33 when it runs at 48 kHz).
+ * - `EXT` (external) locks to an AES (Audio Engineering Society) reference (here: the POD-33 when it runs at 48 kHz).
  *
  * The XTM EXTRAS are what the real unit does not have: SOURCE, LINE FAULT, CHANNEL STATUS
  * (professional / consumer) and DATA (audio / non-audio).
@@ -26,12 +26,12 @@ import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src
 import { FAULTS, SOURCES } from './spitter-options';
 
 /** The longest file kept (seconds at 48 kHz). Why: a limit on the memory and on the upload to the Tap. */
-const MAX_FILE_S = 120;
+const LONGEST_FILE_SECONDS = 120;
 
 /** One key of a group: [value, label, title?, screen rows?]. Why: a short name. */
-type Opt = StepOpt;
+type KeyOption = StepOpt;
 /** A group of keys on the face: its title, its data attribute and its keys. Why: PANEL and EXTRAS. */
-interface Group { title: string; attr: string; opts: readonly Opt[] }
+interface Group { title: string; attr: string; opts: readonly KeyOption[] }
 
 /** The BIT SPITTER front panel, left to right. Why: the groups of the BIT SPITTER module. */
 const PANEL: Group[] = [
@@ -49,19 +49,19 @@ const EXTRAS: Group[] = [
   { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio', '', ['NONAUDIO']]] },
 ];
 
-/** Gives the state of channel B, as the Tap names it (ch_b). Why: the ring, the API card and the payload. */
-const chB = (b: BitBuddyConfig): string => (b.bOff ? 'off' : b.invert ? (b.cycle ? 'cycle_invert' : 'invert') : b.cycle ? 'cycle' : 'on');
+/** Gives the state of channel B, as the Tap names it (ch_b). Why: the ring, the API (Application Programming Interface) card and the payload. */
+const secondChannelState = (settings: BitBuddyConfig): string => (settings.bOff ? 'off' : settings.invert ? (settings.cycle ? 'cycle_invert' : 'invert') : settings.cycle ? 'cycle' : 'on');
 /** Gives, for each group attribute, the keys that light for the settings `b`. Why: the paint and the API card share it. */
-const LIT: Record<string, (v: string, b: BitBuddyConfig) => boolean> = {
-  'bs-lvl': (v, b) => (v === 'off' ? b.level === null : +v === b.level),
-  'bs-tone': (v, b) => +v === b.tone,
-  'bs-rate': (v, b) => (v === 'ext' ? b.ext : !b.ext && +v === b.sampleRate),
-  'bs-chb': (v, b) => v === chB(b),
-  'bs-valid': (v, b) => (v === 'invalid') === b.invalid,
-  'abb-pat': (v, b) => v === b.pattern,
-  'bs-fault': (v, b) => v === (b.fault ?? 'clean'),
-  'abb-pro': (v, b) => (v === 'pro') === b.proMode,
-  'abb-data': (v, b) => v === b.audioData,
+const LIT: Record<string, (value: string, settings: BitBuddyConfig) => boolean> = {
+  'bs-lvl': (value, settings) => (value === 'off' ? settings.level === null : +value === settings.level),
+  'bs-tone': (value, settings) => +value === settings.tone,
+  'bs-rate': (value, settings) => (value === 'ext' ? settings.ext : !settings.ext && +value === settings.sampleRate),
+  'bs-chb': (value, settings) => value === secondChannelState(settings),
+  'bs-valid': (value, settings) => (value === 'invalid') === settings.invalid,
+  'abb-pat': (value, settings) => value === settings.pattern,
+  'bs-fault': (value, settings) => value === (settings.fault ?? 'clean'),
+  'abb-pro': (value, settings) => (value === 'pro') === settings.proMode,
+  'abb-data': (value, settings) => value === settings.audioData,
 };
 /** The /api/bitbuddy field that each group sets. Why: the API card's read path. */
 const FIELD: Record<string, string> = {
@@ -69,10 +69,10 @@ const FIELD: Record<string, string> = {
   'abb-pat': 'pattern', 'bs-fault': 'fault', 'abb-pro': 'pro_mode', 'abb-data': 'audio_data',
 };
 /** Gives the Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). Why: the API card shows it. */
-const payload = (b: BitBuddyConfig, extLocked: boolean) => ({
-  active: true, pattern: b.pattern, pro_mode: b.proMode, audio_data: b.audioData === 'audio', sample_rate: b.sampleRate,
-  level_db: b.level, tone_hz: b.tone, ext: b.ext, ch_b: chB(b),
-  validity: b.invalid, fault: b.fault ?? 'clean', ext_locked: extLocked,
+const payload = (settings: BitBuddyConfig, externalLocked: boolean) => ({
+  active: true, pattern: settings.pattern, pro_mode: settings.proMode, audio_data: settings.audioData === 'audio', sample_rate: settings.sampleRate,
+  level_db: settings.level, tone_hz: settings.tone, ext: settings.ext, ch_b: secondChannelState(settings),
+  validity: settings.invalid, fault: settings.fault ?? 'clean', ext_locked: externalLocked,
 });
 
 /** The groups with a screen of two rows. Why: the names of SOURCE and LINE FAULT do not go into 8 characters. */
@@ -81,31 +81,31 @@ const TWO_ROWS = ['abb-pat', 'bs-fault'];
  * Gives a group as a ring: a red screen, BACK and NEXT (dot-step.ts). Why: a list with a small line for each option was
  * too small to read (user, 2026-12-16: "these dot matrix are unreadable").
  */
-const ring = (title: string): QuadGroup => { const g = [...PANEL, ...EXTRAS].find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr, g.title, !TWO_ROWS.includes(g.attr)) }; };
+const ring = (title: string): QuadGroup => { const group = [...PANEL, ...EXTRAS].find((candidate) => candidate.title === title)!; return { html: stepHtml(group.title, group.attr, group.title, !TWO_ROWS.includes(group.attr)) }; };
 
-/** The BIT SPITTER and XTM EXTRAS modules: their HTML, clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
+/** The BIT SPITTER and XTM EXTRAS modules: their HTML (HyperText Markup Language), clicks, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSetPanel {
   private boundTo?: HTMLElement;
   private hasFile = false;
   private loading = '';
 
-  /** Decodes a WAV / MP3 at 48 kHz (the decoder resamples), keeps it and plays it. Why: the XTM EXTRAS SOURCE file. */
-  private async loadFile(f: File, root: HTMLElement): Promise<void> {
-    this.loading = `loading ${f.name}…`;
+  /** Decodes a WAV (Waveform Audio File Format) / MP3 at 48 kHz (the decoder resamples), keeps it and plays it. Why: the XTM EXTRAS SOURCE file. */
+  private async loadFile(file: File, root: HTMLElement): Promise<void> {
+    this.loading = `loading ${file.name}…`;
     this.paint(root);
     try {
-      const buf = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer());
-      const n = Math.min(buf.length, MAX_FILE_S * 48000);
-      const l = buf.getChannelData(0).slice(0, n);
-      const r = (buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)).slice(0, n);
-      setSpitterFile({ l, r, rate: 48000 });
+      const decoded = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer());
+      const frameCount = Math.min(decoded.length, LONGEST_FILE_SECONDS * 48000);
+      const leftChannel = decoded.getChannelData(0).slice(0, frameCount);
+      const rightChannel = (decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : decoded.getChannelData(0)).slice(0, frameCount);
+      setSpitterFile({ l: leftChannel, r: rightChannel, rate: 48000 });
       this.hasFile = true;
-      const name = f.name + (buf.length > n ? ` (first ${MAX_FILE_S} s)` : '');
+      const name = file.name + (decoded.length > frameCount ? ` (first ${LONGEST_FILE_SECONDS} s)` : '');
       this.loading = this.router.setBitBuddyFile
-        ? ((await this.router.setBitBuddyFile(name, l, r, 48000)) ? '' : 'the TAP did not take the file: playing it in the browser only')
+        ? ((await this.router.setBitBuddyFile(name, leftChannel, rightChannel, 48000)) ? '' : 'the TAP did not take the file: playing it in the browser only')
         : (this.router.setBitBuddyConfig({ pattern: 'file', fileName: name }), '');
     } catch {
-      this.loading = `${f.name}: not an audio file this browser can decode`;
+      this.loading = `${file.name}: not an audio file this browser can decode`;
     }
     this.paint(root);
   }
@@ -138,112 +138,112 @@ export class BitSetPanel {
     this.boundTo = root;
     const input = root.querySelector<HTMLInputElement>('#bsFile');
     input?.addEventListener('change', () => {
-      const f = input.files?.[0];
+      const file = input.files?.[0];
       input.value = '';
-      if (f) void this.loadFile(f, root);
+      if (file) void this.loadFile(file, root);
     });
-    root.addEventListener('click', (e) => {
-      if ((e.target as Element).closest('.rc-bs-panel')
-        && stepScreenClick(e, (grp) => [...PANEL, ...EXTRAS].find((x) => x.attr === grp.dataset.step)?.opts, (grp, v) => ({ [grp.dataset.step!]: v }))) return;
-      const t = (e.target as Element).closest('button');
-      if (!t || !t.closest('.rc-bs-panel')) return;
+    root.addEventListener('click', (clickEvent) => {
+      if ((clickEvent.target as Element).closest('.rc-bs-panel')
+        && stepScreenClick(clickEvent, (stepGroup) => [...PANEL, ...EXTRAS].find((candidate) => candidate.attr === stepGroup.dataset.step)?.opts, (stepGroup, value) => ({ [stepGroup.dataset.step!]: value }))) return;
+      const button = (clickEvent.target as Element).closest('button');
+      if (!button || !button.closest('.rc-bs-panel')) return;
       // The file source: pick a file when none is loaded, or to change it.
-      if (t.dataset.abbPat === 'file' && (!this.hasFile || this.router.bitBuddyConfig.pattern === 'file')) return input?.click();
-      this.press(t);
+      if (button.dataset.abbPat === 'file' && (!this.hasFile || this.router.bitBuddyConfig.pattern === 'file')) return input?.click();
+      this.press(button);
       this.paint(root);
     });
   }
 
   /** Applies a key: the power, or a change of the settings. Why: each click. */
-  private press(t: HTMLElement): void {
-    const c = this.change(t);
-    if (!c) return;
-    if ('power' in c) return this.router.setBitBuddy(c.power);
-    this.router.setBitBuddyConfig(c.patch);
+  private press(button: HTMLElement): void {
+    const change = this.change(button);
+    if (!change) return;
+    if ('power' in change) return this.router.setBitBuddy(change.power);
+    this.router.setBitBuddyConfig(change.patch);
   }
 
   /** Gives what a key does: the power key switches the unit; each other key changes the settings. Why: the click and the API card. */
-  private change(t: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
-    const r = this.router, b = r.bitBuddyConfig, d = t.dataset;
-    const patch = (p: Partial<BitBuddyConfig>) => ({ patch: p });
-    if (t.id === 'btnToggleBitSpitter') return { power: !r.bitBuddyEngaged };
-    if (d.bsLvl !== undefined) return patch({ level: d.bsLvl === 'off' ? null : (+d.bsLvl as 0 | -12 | -20) });
-    if (d.bsTone !== undefined) return patch({ tone: +d.bsTone as 1000 | 400 });
-    if (d.bsRate !== undefined) {
-      return patch(d.bsRate === 'ext' ? { ext: true } : { ext: false, sampleRate: +d.bsRate as 48000 | 44100 | 32000 });
+  private change(button: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
+    const router = this.router, settings = router.bitBuddyConfig, keyData = button.dataset;
+    const patch = (settingsPatch: Partial<BitBuddyConfig>) => ({ patch: settingsPatch });
+    if (button.id === 'btnToggleBitSpitter') return { power: !router.bitBuddyEngaged };
+    if (keyData.bsLvl !== undefined) return patch({ level: keyData.bsLvl === 'off' ? null : (+keyData.bsLvl as 0 | -12 | -20) });
+    if (keyData.bsTone !== undefined) return patch({ tone: +keyData.bsTone as 1000 | 400 });
+    if (keyData.bsRate !== undefined) {
+      return patch(keyData.bsRate === 'ext' ? { ext: true } : { ext: false, sampleRate: +keyData.bsRate as 48000 | 44100 | 32000 });
     }
-    if (d.bsChb !== undefined) return patch({ bOff: d.bsChb === 'off', cycle: d.bsChb.startsWith('cycle'), invert: d.bsChb.endsWith('invert') });
-    if (d.bsValid !== undefined) return patch({ invalid: d.bsValid === 'invalid' });
-    if (d.abbPat !== undefined) return patch({ pattern: d.abbPat as any });
-    if (d.bsFault !== undefined) return patch({ fault: d.bsFault as any });
-    if (d.abbPro !== undefined) return patch({ proMode: d.abbPro === 'pro' });
-    if (d.abbData !== undefined) return patch({ audioData: d.abbData as any });
+    if (keyData.bsChb !== undefined) return patch({ bOff: keyData.bsChb === 'off', cycle: keyData.bsChb.startsWith('cycle'), invert: keyData.bsChb.endsWith('invert') });
+    if (keyData.bsValid !== undefined) return patch({ invalid: keyData.bsValid === 'invalid' });
+    if (keyData.abbPat !== undefined) return patch({ pattern: keyData.abbPat as any });
+    if (keyData.bsFault !== undefined) return patch({ fault: keyData.bsFault as any });
+    if (keyData.abbPro !== undefined) return patch({ proMode: keyData.abbPro === 'pro' });
+    if (keyData.abbData !== undefined) return patch({ audioData: keyData.abbData as any });
     return null;
   }
 
   /** Gives the Tap API call of an M452S key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
-  apiOf(el: Element): ApiTarget | null {
-    const h = el as HTMLElement;
-    if (h.tagName !== 'BUTTON' || !h.closest('.rc-bs-panel')) return null;
-    const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
-    const extras = !!h.closest('section[title]');
+  apiOf(element: Element): ApiTarget | null {
+    const hovered = element as HTMLElement;
+    if (hovered.tagName !== 'BUTTON' || !hovered.closest('.rc-bs-panel')) return null;
+    const router = this.router, settings = router.bitBuddyConfig, on = router.bitBuddyEngaged;
+    const extras = !!hovered.closest('section[title]');
     const module = extras ? 'M452S Bit Spitter · XTM extras (the fault generator)' : 'M452S Audio Bit Spitter';
     const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (X67-4)';
-    if (h.id === 'btnToggleBitSpitter') {
+    if (hovered.id === 'btnToggleBitSpitter') {
       return { module, does, control: 'M452S (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
-        body: on ? { active: false } : payload(b, r.extRefLocked), read: '/api/bitbuddy → active' };
+        body: on ? { active: false } : payload(settings, router.extRefLocked), read: '/api/bitbuddy → active' };
     }
-    const attr = Object.keys(LIT).find((a) => h.hasAttribute(`data-${a}`));
-    const g = attr ? [...PANEL, ...EXTRAS].find((x) => x.attr === attr) : undefined;
-    if (!attr || !g) return null;
-    const value = g.opts.filter(([v]) => LIT[attr](v, b)).map(([, l]) => l).join(' + ') || '—';
-    const range = g.opts.map(([, l]) => l).join(' | ');
-    const read = `/api/bitbuddy → config.${FIELD[attr].split(',')[0]}`;
+    const groupAttribute = Object.keys(LIT).find((attribute) => hovered.hasAttribute(`data-${attribute}`));
+    const group = groupAttribute ? [...PANEL, ...EXTRAS].find((candidate) => candidate.attr === groupAttribute) : undefined;
+    if (!groupAttribute || !group) return null;
+    const value = group.opts.filter(([value]) => LIT[groupAttribute](value, settings)).map(([, label]) => label).join(' + ') || '—';
+    const range = group.opts.map(([, label]) => label).join(' | ');
+    const read = `/api/bitbuddy → config.${FIELD[groupAttribute].split(',')[0]}`;
     // The file source with no file (or with the file that plays) asks for a file: the page decodes it, the Tap loops it.
-    if (attr === 'abb-pat' && h.dataset.abbPat === 'file' && (!this.hasFile || b.pattern === 'file')) {
-      return { module, does, control: g.title, value: b.fileName ?? value, range: 'a WAV or MP3, decoded here, sent as 16-bit stereo PCM', method: 'POST', path: '/api/bitbuddy/file',
+    if (groupAttribute === 'abb-pat' && hovered.dataset.abbPat === 'file' && (!this.hasFile || settings.pattern === 'file')) {
+      return { module, does, control: group.title, value: settings.fileName ?? value, range: 'a WAV or MP3, decoded here, sent as 16-bit stereo PCM', method: 'POST', path: '/api/bitbuddy/file',
         body: { name: '<file name>', rate: 48000, pcm_b64: '<16-bit stereo PCM, base64>' }, read };
     }
-    const c = this.change(h);
-    if (!c || !('patch' in c)) return null;
-    const body = { ...payload({ ...b, ...c.patch }, r.extRefLocked), restart: true };
+    const change = this.change(hovered);
+    if (!change || !('patch' in change)) return null;
+    const body = { ...payload({ ...settings, ...change.patch }, router.extRefLocked), restart: true };
     // Off: the page keeps it. The body is what POST /api/bitbuddy sends when the M452S goes on (a POST switches it on).
     if (!on) {
-      return { module, does, control: g.title, value, range, method: 'LOCAL',
+      return { module, does, control: group.title, value, range, method: 'LOCAL',
         path: 'kept in the page while the M452S is off; M452S on sends it: POST /api/bitbuddy', body, read };
     }
-    return { module, does, control: g.title, value, range, method: 'POST', path: '/api/bitbuddy', body, read };
+    return { module, does, control: group.title, value, range, method: 'POST', path: '/api/bitbuddy', body, read };
   }
 
   /** Lights the keys, the rings and the power key from the router's settings. Why: each router change and click. */
   paint(root: HTMLElement): void {
-    const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
-    const mark = (attr: string, lit: (v: string) => boolean) =>
-      root.querySelectorAll(`.rc-bs-panel [data-${attr}]`).forEach((el) => el.classList.toggle('active', lit(el.getAttribute(`data-${attr}`)!)));
-    Object.entries(LIT).forEach(([attr, lit]) => mark(attr, (v) => lit(v, b)));
+    const router = this.router, settings = router.bitBuddyConfig, on = router.bitBuddyEngaged;
+    const mark = (attributeName: string, lit: (value: string) => boolean) =>
+      root.querySelectorAll(`.rc-bs-panel [data-${attributeName}]`).forEach((element) => element.classList.toggle('active', lit(element.getAttribute(`data-${attributeName}`)!)));
+    Object.entries(LIT).forEach(([attributeName, lit]) => mark(attributeName, (value) => lit(value, settings)));
 
     // The rings: the screen shows the state; BACK and NEXT point to each side of it.
-    root.querySelectorAll<HTMLElement>('.rc-bs-panel .dm-step[data-step]').forEach((grp) => {
-      const a = grp.dataset.step!, g = [...PANEL, ...EXTRAS].find((x) => x.attr === a);
-      if (g) paintStep(grp, g.opts, g.opts.find(([v]) => LIT[a]!(v, b))?.[0] ?? '', (v) => ({ [a]: v }));
+    root.querySelectorAll<HTMLElement>('.rc-bs-panel .dm-step[data-step]').forEach((stepGroup) => {
+      const attribute = stepGroup.dataset.step!, group = [...PANEL, ...EXTRAS].find((candidate) => candidate.attr === attribute);
+      if (group) paintStep(stepGroup, group.opts, group.opts.find(([value]) => LIT[attribute]!(value, settings))?.[0] ?? '', (value) => ({ [attribute]: value }));
     });
-    const pwr = root.querySelector('#btnToggleBitSpitter');
-    if (pwr) pwr.classList.toggle('active', on);
+    const powerKey = root.querySelector('#btnToggleBitSpitter');
+    if (powerKey) powerKey.classList.toggle('active', on);
     // One line: what is on the AES output (or why nothing is).
-    const st = root.querySelector('#bsStatus');
-    if (st) {
-      const extLock = b.ext && r.extRefLocked;
-      const how = b.bOff ? 'B off' : [b.invert && 'B Ø 180°', b.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
-      const lvl = b.level === null ? 'OFF' : `${b.level} dBFS`;
+    const statusLine = root.querySelector('#bsStatus');
+    if (statusLine) {
+      const externalLock = settings.ext && router.extRefLocked;
+      const how = settings.bOff ? 'B off' : [settings.invert && 'B Ø 180°', settings.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
+      const levelText = settings.level === null ? 'OFF' : `${settings.level} dBFS`;
       const names: Record<string, string> = { sweep: 'sweep 20 Hz–20 kHz', sweepdown: 'sweep 20 kHz–20 Hz', sweeplin: 'linear sweep 20 Hz–20 kHz', pink: 'pink noise', white: 'white noise', brown: 'brown noise', walk1s: 'walking 1s', prbs: 'PRBS-15', minmax: 'min/max' };
-      const sig = b.pattern === 'tone' ? `${b.tone === 1000 ? '1 kHz' : '400 Hz'} @ ${lvl}`
-        : b.pattern === 'file' ? `${b.fileName ?? 'file'} @ ${lvl}`
-        : ['sweep', 'sweepdown', 'sweeplin', 'pink', 'white', 'brown'].includes(b.pattern) ? `${names[b.pattern]} @ ${lvl}` : names[b.pattern] ?? b.pattern;
-      const fault = b.fault && b.fault !== 'clean' ? ` · line: ${b.fault}` : '';
-      st.textContent = this.loading ? this.loading : !on ? ''
-        : b.ext && !extLock ? 'EXT: no AES reference, output muted. Start the POD-33 at 48 kHz to lock.'
-        : `AES OUT ${b.ext ? 48 : b.sampleRate / 1000} kHz${extLock ? ' (locked to POD-33)' : ''} · ${sig} · ${how}${b.invalid ? ' · V = 1' : ''}${fault}`;
-      st.classList.toggle('warn', on && b.ext && !extLock);
+      const signalText = settings.pattern === 'tone' ? `${settings.tone === 1000 ? '1 kHz' : '400 Hz'} @ ${levelText}`
+        : settings.pattern === 'file' ? `${settings.fileName ?? 'file'} @ ${levelText}`
+        : ['sweep', 'sweepdown', 'sweeplin', 'pink', 'white', 'brown'].includes(settings.pattern) ? `${names[settings.pattern]} @ ${levelText}` : names[settings.pattern] ?? settings.pattern;
+      const fault = settings.fault && settings.fault !== 'clean' ? ` · line: ${settings.fault}` : '';
+      statusLine.textContent = this.loading ? this.loading : !on ? ''
+        : settings.ext && !externalLock ? 'EXT: no AES reference, output muted. Start the POD-33 at 48 kHz to lock.'
+        : `AES OUT ${settings.ext ? 48 : settings.sampleRate / 1000} kHz${externalLock ? ' (locked to POD-33)' : ''} · ${signalText} · ${how}${settings.invalid ? ' · V = 1' : ''}${fault}`;
+      statusLine.classList.toggle('warn', on && settings.ext && !externalLock);
     }
   }
 }

@@ -1,11 +1,11 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
  * The M452S Audio Bit Spitter SET: the Bit Spitter's own flows of 1, 2, 4, 8 and 16 channels (wbs-flow-bit-spitter-<n>),
- * each with its own AES67 transmitter (groups .11 … .15). One tab for each flow; a tab glows while its flow is on the
- * wire.
+ * each with its own AES67 transmitter (a standard of the AES (Audio Engineering Society); groups .11 … .15). One tab for
+ * each flow; a tab glows while its flow is on the wire.
  *
  * For each flow:
- * - ACTIVE (the flow plays), TX (its AES67 transmitter), NETWORK GOOD / BAD / UGLY (the network that the packets cross:
+ * - ACTIVE (the flow plays), `TX` (its AES67 transmitter), NETWORK GOOD / BAD / UGLY (the network that the packets cross:
  *   lost, late, re-ordered, doubled packets; UGLY adds loss bursts, wrong timestamps and damaged payloads).
  * - Then one module for each AES pair, with its own source, level, tone, channel B and line fault.
  *
@@ -37,31 +37,31 @@ const QUALITIES = [['good', 'Good', 'Every packet on time'], ['bad', 'Bad', 'A b
 type Quality = (typeof QUALITIES)[number][0];
 
 /** Gives the AES pairs of an n-channel flow. Why: the same as the Tap's pairs_for. */
-const pairsFor = (n: number): number => Math.max(1, Math.ceil(n / 2));
+const pairsFor = (channelCount: number): number => Math.max(1, Math.ceil(channelCount / 2));
 /** Gives the flow id of the n-channel flow. Why: the meters and the transmitters find the flow by it. */
-const flowId = (n: number): string => `wbs-flow-bit-spitter-${n}`;
-/** What the panel asks of /api/aes67: the keys that takeTxs reads, of the SET's transmitters only. Why: the whole answer is about 330 kB (XTM#42). */
-const TX_PICK = { fields: 'running,quality,multicast_ip,impairments,error', flow: SPITTER_SIZES.map(flowId).join(',') };
-/** Gives the name of pair i of an n-channel flow ("AES 3/4"). Why: the module's foot and the API card. */
-const pairName = (n: number, i: number): string => (n === 1 ? 'AES 1 A' : `AES ${2 * i + 1}/${2 * i + 2}`);
+const flowId = (channelCount: number): string => `wbs-flow-bit-spitter-${channelCount}`;
+/** What the panel asks of /api/aes67: the keys that takeTxs reads, of the SET's transmitters only. Why: the whole answer is about 330 kilobytes (XTM (Ward-Beck XTM console) issue 42). */
+const TRANSMITTER_PICK = { fields: 'running,quality,multicast_ip,impairments,error', flow: SPITTER_SIZES.map(flowId).join(',') };
+/** Gives the name of pair i of an n-channel flow (`AES 3/4`). Why: the module's foot and the API (Application Programming Interface) card. */
+const pairName = (channelCount: number, pairIndex: number): string => (channelCount === 1 ? 'AES 1 A' : `AES ${2 * pairIndex + 1}/${2 * pairIndex + 2}`);
 /** The model number of the SET and of each of its pair modules (they are copies). Why: the output pair is at the foot (`pairName`). */
 const MODEL = 'M452S';
 
 /** The state of one flow, as the Tap gives it. Why: each tab's settings. */
 interface Flow { active: boolean; pairs: Spitter8Pair[] }
-/** The state of one flow's AES67 transmitter. Why: TX, NETWORK and the wire line. */
-interface Tx { running: boolean; quality: Quality; multicast_ip?: string; impairments?: Record<string, number>; error?: string | null }
+/** The state of one flow's AES67 transmitter. Why: `TX`, NETWORK and the wire line. */
+interface Transmitter { running: boolean; quality: Quality; multicast_ip?: string; impairments?: Record<string, number>; error?: string | null }
 
 /** One key: [value, label, title?, screen rows?]. Why: a short name. */
-type Opt = StepOpt;
-/** One group of a pair module: its title, the pair field that it sets, its states, and whether its screen has two rows. Why: COLS. */
-interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[]; two?: boolean }
+type KeyOption = StepOpt;
+/** One group of a pair module: its title, the pair field that it sets, its states, and whether its screen has two rows. Why: PAIR_GROUPS. */
+interface PairGroup { title: string; key: keyof Spitter8Pair; opts: readonly KeyOption[]; two?: boolean }
 
 export { SOURCES, FAULTS } from './spitter-options';
 import { SOURCES, FAULTS } from './spitter-options';
 
-/** The groups of a pair module. Why: the HTML, the clicks, the paint and the API card read them. */
-const COLS: Col[] = [
+/** The groups of a pair module. Why: the HTML (HyperText Markup Language), the clicks, the paint and the API card read them. */
+const PAIR_GROUPS: PairGroup[] = [
   { title: 'SOURCE', key: 'pattern', two: true, opts: SOURCES },
   { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0 dBFS'], ['-12', '-12 dBFS'], ['-20', '-20 dBFS'], ['off', 'Off']] },
   { title: 'TONE', key: 'tone_hz', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
@@ -69,36 +69,36 @@ const COLS: Col[] = [
   { title: 'LINE FAULT', key: 'fault', two: true, opts: FAULTS },
 ];
 /** Gives the groups for an n-channel flow: a 1-channel flow has no CHANNEL B. Why: the pair modules of each size. */
-const colsFor = (n: number): Col[] => (n === 1 ? COLS.filter((c) => c.key !== 'ch_b') : COLS);
+const pairGroupsFor = (channelCount: number): PairGroup[] => (channelCount === 1 ? PAIR_GROUPS.filter((group) => group.key !== 'ch_b') : PAIR_GROUPS);
 
 /** Gives a key's value as the API needs it (numbers, null for OFF). Why: the POST body. */
-const wire = (key: keyof Spitter8Pair, v: string): unknown =>
-  key === 'level_db' ? (v === 'off' ? null : +v) : key === 'tone_hz' ? +v : v;
+const wire = (key: keyof Spitter8Pair, value: string): unknown =>
+  key === 'level_db' ? (value === 'off' ? null : +value) : key === 'tone_hz' ? +value : value;
 /** Is true when a pair's setting lights this key. Why: the paint and the API card. */
-const lit = (key: keyof Spitter8Pair, v: string, p: Spitter8Pair): boolean =>
-  key === 'level_db' ? (v === 'off' ? p.level_db === null : p.level_db === +v) : key === 'tone_hz' ? p.tone_hz === +v : p[key] === v;
+const lit = (key: keyof Spitter8Pair, value: string, pair: Spitter8Pair): boolean =>
+  key === 'level_db' ? (value === 'off' ? pair.level_db === null : pair.level_db === +value) : key === 'tone_hz' ? pair.tone_hz === +value : pair[key] === value;
 
 /** Gives a ring key's data attributes: pair `i`, field `key` (the group's data-step "i:key"), to the state `v`. Why: a ring key acts as a normal key. */
-const stepAttrs = (step: string, v: string): Record<string, string> => {
-  const [i, key] = step.split(':');
-  return { 'bsset-pair': i!, 'bsset-key': key!, 'bsset-val': v };
+const stepAttributes = (step: string, value: string): Record<string, string> => {
+  const [pairIndex, key] = step.split(':');
+  return { 'bsset-pair': pairIndex!, 'bsset-key': key!, 'bsset-val': value };
 };
 
 /** The rings of the SET's own module, by data-step: CHANNELS (the flow that the SET shows) and NETWORK. Why: the clicks and the paint. */
-const SET_RINGS: Record<string, readonly Opt[]> = {
-  'bsset-size': SPITTER_SIZES.map((n) => [String(n), `${n} ch`, `${n} channels: ${flowId(n)}`] as const),
+const SET_RINGS: Record<string, readonly KeyOption[]> = {
+  'bsset-size': SPITTER_SIZES.map((channelCount) => [String(channelCount), `${channelCount} ch`, `${channelCount} channels: ${flowId(channelCount)}`] as const),
   'bsset-q': QUALITIES,
 };
 
 /** The transmitter's impairment counters and their words. Why: the wire line shows what the network did. */
-const IMPAIR_LABELS: [string, string][] = [['lost', 'lost'], ['late', 'late'], ['reordered', 'out of order'], ['doubled', 'doubled'], ['bad_timestamp', 'bad stamp'], ['damaged', 'damaged']];
+const IMPAIRMENT_LABELS: [string, string][] = [['lost', 'lost'], ['late', 'late'], ['reordered', 'out of order'], ['doubled', 'doubled'], ['bad_timestamp', 'bad stamp'], ['damaged', 'damaged']];
 
 /** The M452S SET and its pair modules: HTML, clicks, polls, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSpitterSetPanel {
   private boundTo?: HTMLElement;
   private sel: Size = 8;
-  private flows = new Map<number, Flow>(SPITTER_SIZES.map((n) => [n, { active: false, pairs: Array.from({ length: pairsFor(n) }, () => ({ ...DEFAULT_SPITTER8_PAIR })) }]));
-  private txs = new Map<number, Tx>(SPITTER_SIZES.map((n) => [n, { running: false, quality: 'good' }]));
+  private flows = new Map<number, Flow>(SPITTER_SIZES.map((channelCount) => [channelCount, { active: false, pairs: Array.from({ length: pairsFor(channelCount) }, () => ({ ...DEFAULT_SPITTER8_PAIR })) }]));
+  private txs = new Map<number, Transmitter>(SPITTER_SIZES.map((channelCount) => [channelCount, { running: false, quality: 'good' }]));
   /** null = not asked yet, false = the TAP did not answer. */
   private tap: boolean | null = null;
   /** The Tap's `refused` (TEST MODE off) from the last poll: undefined = not read yet. Why: paintRefused clears the key alarms when it is null. */
@@ -127,18 +127,18 @@ export class BitSpitterSetPanel {
 
   /** Gives the HTML of the selected flow's pair modules (built again when the tab changes). Why: each flow size has its own pairs. */
   private body(): string {
-    const n = this.sel, cols = colsFor(n);
-    return Array.from({ length: pairsFor(n) }, (_, i) => {
-      const g = (key: keyof Spitter8Pair): QuadGroup[] => cols.filter((c) => c.key === key).map((c) => ({
-        html: stepHtml(c.title, `${i}:${c.key}`, `${pairName(n, i)} ${c.title}`, !c.two),
+    const channelCount = this.sel, groups = pairGroupsFor(channelCount);
+    return Array.from({ length: pairsFor(channelCount) }, (_, pairIndex) => {
+      const groupsOf = (key: keyof Spitter8Pair): QuadGroup[] => groups.filter((group) => group.key === key).map((group) => ({
+        html: stepHtml(group.title, `${pairIndex}:${group.key}`, `${pairName(channelCount, pairIndex)} ${group.title}`, !group.two),
       }));
       // SOURCE | LINE FAULT above LEVEL + TONE | CHANNEL B (1 channel, no B: LEVEL | TONE).
-      const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
+      const bottom: [QuadGroup[], QuadGroup[]] = channelCount === 1 ? [groupsOf('level_db'), groupsOf('tone_hz')] : [[...groupsOf('level_db'), ...groupsOf('tone_hz')], groupsOf('ch_b')];
       return `
-        <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
-          ${spitterMeter(flowId(n), n === 1 ? [0] : [2 * i, 2 * i + 1])}
-          ${quads([g('pattern'), g('fault'), ...bottom])}
+        <section class="wbs-mod" data-bsset-row="${pairIndex}" aria-label="${pairName(channelCount, pairIndex)}">
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">${pairName(channelCount, pairIndex)}</div>
+          ${spitterMeter(flowId(channelCount), channelCount === 1 ? [0] : [2 * pairIndex, 2 * pairIndex + 1])}
+          ${quads([groupsOf('pattern'), groupsOf('fault'), ...bottom])}
         </section>`;
     }).join('');
   }
@@ -148,37 +148,37 @@ export class BitSpitterSetPanel {
     if (this.boundTo === root) return;
     this.boundTo = root;
     this.render(root);
-    root.addEventListener('click', (e) => {
-      if (stepScreenClick(e, (grp) => SET_RINGS[grp.dataset.step!] ?? COLS.find((c) => c.key === grp.dataset.step!.split(':')[1])?.opts,
-        (grp, v) => (SET_RINGS[grp.dataset.step!] ? { [grp.dataset.step!]: v } : stepAttrs(grp.dataset.step!, v)))) return;
-      const t = (e.target as Element).closest('button');
-      if (!t || !t.closest('.rc-bsset-panel')) return;
-      const d = t.dataset, n = this.sel;
-      if (d.bssetSize) {
-        this.sel = +d.bssetSize as Size;
+    root.addEventListener('click', (clickEvent) => {
+      if (stepScreenClick(clickEvent, (stepGroup) => SET_RINGS[stepGroup.dataset.step!] ?? PAIR_GROUPS.find((group) => group.key === stepGroup.dataset.step!.split(':')[1])?.opts,
+        (stepGroup, value) => (SET_RINGS[stepGroup.dataset.step!] ? { [stepGroup.dataset.step!]: value } : stepAttributes(stepGroup.dataset.step!, value)))) return;
+      const button = (clickEvent.target as Element).closest('button');
+      if (!button || !button.closest('.rc-bsset-panel')) return;
+      const keyData = button.dataset, channelCount = this.sel;
+      if (keyData.bssetSize) {
+        this.sel = +keyData.bssetSize as Size;
         this.render(root);
         return;
       }
-      if (d.bssetAct === 'active') return void this.postFlow(n, { active: !this.flows.get(n)!.active }, '[data-bsset-act="active"]');
-      if (d.bssetAct === 'tx') {
-        const on = !this.txs.get(n)!.running;
-        // A silent flow on the network helps nobody: TX also starts the flow.
-        if (on && !this.flows.get(n)!.active) void this.postFlow(n, { active: true }, '[data-bsset-act="active"]');
-        return void this.postTx({ flow_id: flowId(n), enabled: on }, '[data-bsset-act="tx"]');
+      if (keyData.bssetAct === 'active') return void this.postFlow(channelCount, { active: !this.flows.get(channelCount)!.active }, '[data-bsset-act="active"]');
+      if (keyData.bssetAct === 'tx') {
+        const on = !this.txs.get(channelCount)!.running;
+        // A silent flow on the network helps nobody: `TX` also starts the flow.
+        if (on && !this.flows.get(channelCount)!.active) void this.postFlow(channelCount, { active: true }, '[data-bsset-act="active"]');
+        return void this.postTx({ flow_id: flowId(channelCount), enabled: on }, '[data-bsset-act="tx"]');
       }
-      if (d.bssetQ) {
-        this.txs.get(n)!.quality = d.bssetQ as Quality;
+      if (keyData.bssetQ) {
+        this.txs.get(channelCount)!.quality = keyData.bssetQ as Quality;
         this.paint(root);
-        return void this.postTx({ flow_id: flowId(n), quality: d.bssetQ });
+        return void this.postTx({ flow_id: flowId(channelCount), quality: keyData.bssetQ });
       }
-      if (d.bssetPair === undefined || !d.bssetKey || d.bssetVal === undefined) return;
-      const key = d.bssetKey as keyof Spitter8Pair, i = +d.bssetPair;
-      const pairs: (Partial<Record<keyof Spitter8Pair, unknown>> | null)[] = Array.from({ length: pairsFor(n) }, () => null);
-      pairs[i] = { [key]: wire(key, d.bssetVal) };
+      if (keyData.bssetPair === undefined || !keyData.bssetKey || keyData.bssetVal === undefined) return;
+      const key = keyData.bssetKey as keyof Spitter8Pair, pairIndex = +keyData.bssetPair;
+      const pairs: (Partial<Record<keyof Spitter8Pair, unknown>> | null)[] = Array.from({ length: pairsFor(channelCount) }, () => null);
+      pairs[pairIndex] = { [key]: wire(key, keyData.bssetVal) };
       // Light it now; the Tap's answer corrects it.
-      (this.flows.get(n)!.pairs[i] as any)[key] = wire(key, d.bssetVal);
+      (this.flows.get(channelCount)!.pairs[pairIndex] as any)[key] = wire(key, keyData.bssetVal);
       this.paint(root);
-      void this.postFlow(n, { pairs });
+      void this.postFlow(channelCount, { pairs });
     });
     // Stay the same as the Tap (another page can change it) while on screen.
     this.stopTimer();
@@ -186,53 +186,53 @@ export class BitSpitterSetPanel {
   }
 
   /** Gives the Tap API call of a SET key, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
-  apiOf(el: Element): ApiTarget | null {
-    const h = el as HTMLElement;
-    if (h.tagName !== 'BUTTON' || !h.closest('.rc-bsset-panel')) return null;
-    const d = h.dataset, n = this.sel, id = flowId(n), f = this.flows.get(n)!, tx = this.txs.get(n)!;
-    const does = `The Bit Spitter's own ${n}-channel flow (${id}) and its AES67 transmitter; the Audio Tap plays it`;
-    const module = `${MODEL} Bit Spitter SET · ${n} ch`;
-    const txRead = `/api/aes67 → transmitters[flow_id = ${id}]`;
-    if (d.bssetSize) {
-      const k = +d.bssetSize;
-      return { module, does, control: `${k} ch`, value: `${n} ch shown`, range: SPITTER_SIZES.map((x) => `${x} ch`).join(' | '), method: 'LOCAL',
-        path: `the flow this set shows (${flowId(k)}); each is its own /api/bitspitter/${k}`, read: '/api/bitspitters → spitters[].channel_count' };
+  apiOf(element: Element): ApiTarget | null {
+    const hovered = element as HTMLElement;
+    if (hovered.tagName !== 'BUTTON' || !hovered.closest('.rc-bsset-panel')) return null;
+    const keyData = hovered.dataset, channelCount = this.sel, flowIdentifier = flowId(channelCount), flow = this.flows.get(channelCount)!, transmitter = this.txs.get(channelCount)!;
+    const does = `The Bit Spitter's own ${channelCount}-channel flow (${flowIdentifier}) and its AES67 transmitter; the Audio Tap plays it`;
+    const module = `${MODEL} Bit Spitter SET · ${channelCount} ch`;
+    const transmitterRead = `/api/aes67 → transmitters[flow_id = ${flowIdentifier}]`;
+    if (keyData.bssetSize) {
+      const size = +keyData.bssetSize;
+      return { module, does, control: `${size} ch`, value: `${channelCount} ch shown`, range: SPITTER_SIZES.map((size) => `${size} ch`).join(' | '), method: 'LOCAL',
+        path: `the flow this set shows (${flowId(size)}); each is its own /api/bitspitter/${size}`, read: '/api/bitspitters → spitters[].channel_count' };
     }
-    if (d.bssetAct === 'active') {
-      return { module, does, control: 'ACTIVE', value: f.active ? 'playing' : 'off', range: 'true | false', method: 'POST', path: `/api/bitspitter/${n}`,
-        body: { active: !f.active }, read: `/api/bitspitter/${n} → active` };
+    if (keyData.bssetAct === 'active') {
+      return { module, does, control: 'ACTIVE', value: flow.active ? 'playing' : 'off', range: 'true | false', method: 'POST', path: `/api/bitspitter/${channelCount}`,
+        body: { active: !flow.active }, read: `/api/bitspitter/${channelCount} → active` };
     }
-    if (d.bssetAct === 'tx') {
-      return { module, does, control: 'TX', value: tx.running ? `on air${tx.multicast_ip ? `, ${tx.multicast_ip}` : ''}` : 'off', range: 'true | false (TX on also makes the flow active)',
-        method: 'POST', path: '/api/aes67', body: { flow_id: id, enabled: !tx.running }, read: `${txRead}.running` };
+    if (keyData.bssetAct === 'tx') {
+      return { module, does, control: 'TX', value: transmitter.running ? `on air${transmitter.multicast_ip ? `, ${transmitter.multicast_ip}` : ''}` : 'off', range: 'true | false (TX on also makes the flow active)',
+        method: 'POST', path: '/api/aes67', body: { flow_id: flowIdentifier, enabled: !transmitter.running }, read: `${transmitterRead}.running` };
     }
-    if (d.bssetQ) {
-      return { module, does, control: 'NETWORK', value: tx.quality, range: QUALITIES.map(([v]) => v).join(' | '), method: 'POST', path: '/api/aes67',
-        body: { flow_id: id, quality: d.bssetQ }, read: `${txRead}.quality` };
+    if (keyData.bssetQ) {
+      return { module, does, control: 'NETWORK', value: transmitter.quality, range: QUALITIES.map(([value]) => value).join(' | '), method: 'POST', path: '/api/aes67',
+        body: { flow_id: flowIdentifier, quality: keyData.bssetQ }, read: `${transmitterRead}.quality` };
     }
-    if (d.bssetPair === undefined || !d.bssetKey || d.bssetVal === undefined) return null;
-    const key = d.bssetKey as keyof Spitter8Pair, i = +d.bssetPair, p = f.pairs[i];
-    const col = COLS.find((c) => c.key === key);
-    if (!col) return null;
-    const pairs: (Record<string, unknown> | null)[] = Array.from({ length: pairsFor(n) }, () => null);
-    pairs[i] = { [key]: wire(key, d.bssetVal) };
-    return { module: `${MODEL} Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
-      value: (p && col.opts.find(([v]) => lit(key, v, p))?.[1]) ?? '—', range: col.opts.map(([, l]) => l).join(' | '),
-      method: 'POST', path: `/api/bitspitter/${n}`, body: { pairs }, read: `/api/bitspitter/${n} → pairs[${i}].${key}` };
+    if (keyData.bssetPair === undefined || !keyData.bssetKey || keyData.bssetVal === undefined) return null;
+    const key = keyData.bssetKey as keyof Spitter8Pair, pairIndex = +keyData.bssetPair, pair = flow.pairs[pairIndex];
+    const group = PAIR_GROUPS.find((candidate) => candidate.key === key);
+    if (!group) return null;
+    const pairs: (Record<string, unknown> | null)[] = Array.from({ length: pairsFor(channelCount) }, () => null);
+    pairs[pairIndex] = { [key]: wire(key, keyData.bssetVal) };
+    return { module: `${MODEL} Bit Spitter · ${pairName(channelCount, pairIndex)}`, does, control: group.title,
+      value: (pair && group.opts.find(([value]) => lit(key, value, pair))?.[1]) ?? '—', range: group.opts.map(([, label]) => label).join(' | '),
+      method: 'POST', path: `/api/bitspitter/${channelCount}`, body: { pairs }, read: `/api/bitspitter/${channelCount} → pairs[${pairIndex}].${key}` };
   }
 
   /** Draws the pair modules and the SET meter of the selected flow, then paints. Why: a new tab. */
   private render(root: HTMLElement): void {
-    const b = root.querySelector('.rc-bsset-panel .rc-bsset-body');
-    if (b) b.innerHTML = this.body();
+    const body = root.querySelector('.rc-bsset-panel .rc-bsset-body');
+    if (body) body.innerHTML = this.body();
     // The SET module meters the whole flow: one bar for each channel.
-    const m = root.querySelector('.rc-bsset-panel .bs-set-meter');
-    if (m) m.innerHTML = spitterMeter(flowId(this.sel), Array.from({ length: this.sel }, (_, c) => c));
+    const meter = root.querySelector('.rc-bsset-panel .bs-set-meter');
+    if (meter) meter.innerHTML = spitterMeter(flowId(this.sel), Array.from({ length: this.sel }, (_, channelIndex) => channelIndex));
     this.paint(root);
   }
 
   /**
-   * Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers.
+   * Calls the Tap (GET, or POST with `body`) and gives the JSON (JavaScript Object Notation), or null. It records whether the Tap answers.
    *
    * - `key`: the selector of the key that sent the POST. A 409 refusal (TEST MODE off) puts the yellow dot alarm on it.
    *
@@ -240,13 +240,13 @@ export class BitSpitterSetPanel {
    */
   private async call(path: string, body?: unknown, key?: string): Promise<any> {
     try {
-      const res = await fetch(TAP + path, body === undefined ? { cache: 'no-store' }
+      const response = await fetch(TAP + path, body === undefined ? { cache: 'no-store' }
         : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (res.ok) { this.tap = true; return await res.json(); }
-      if (res.status === 404) this.tap = false;
-      if (res.status === 409 && key) {
+      if (response.ok) { this.tap = true; return await response.json(); }
+      if (response.status === 404) this.tap = false;
+      if (response.status === 409 && key) {
         this.tap = true;
-        const why = refusedOf(409, await res.json().catch(() => null));
+        const why = refusedOf(409, await response.json().catch(() => null));
         if (why) keyRefused(this.boundTo?.querySelector('.rc-bsset-panel'), key, why);
       }
     } catch {
@@ -256,37 +256,37 @@ export class BitSpitterSetPanel {
   }
 
   /** Keeps a flow's state from a Tap reply. Why: the poll and each POST. */
-  private takeFlow(s: any): void {
-    if (s && typeof s.channel_count === 'number' && Array.isArray(s.pairs)) this.flows.set(s.channel_count, { active: !!s.active, pairs: s.pairs });
+  private takeFlow(reply: any): void {
+    if (reply && typeof reply.channel_count === 'number' && Array.isArray(reply.pairs)) this.flows.set(reply.channel_count, { active: !!reply.active, pairs: reply.pairs });
   }
 
   /** Keeps the SET transmitters' state from a /api/aes67 reply. Why: the poll and each POST. */
-  private takeTxs(d: any): void {
-    for (const t of Array.isArray(d?.transmitters) ? d.transmitters : []) {
-      const n = SPITTER_SIZES.find((k) => flowId(k) === t.flow_id);
-      if (n) this.txs.set(n, { running: !!t.running, quality: t.quality ?? 'good', multicast_ip: t.multicast_ip, impairments: t.impairments, error: t.error });
+  private takeTxs(reply: any): void {
+    for (const transmitterReply of Array.isArray(reply?.transmitters) ? reply.transmitters : []) {
+      const size = SPITTER_SIZES.find((size) => flowId(size) === transmitterReply.flow_id);
+      if (size) this.txs.set(size, { running: !!transmitterReply.running, quality: transmitterReply.quality ?? 'good', multicast_ip: transmitterReply.multicast_ip, impairments: transmitterReply.impairments, error: transmitterReply.error });
     }
   }
 
   /** Reads all flows and transmitters, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
-    const [all, tx] = await Promise.all([this.call('/api/bitspitters'), this.call(`/api/aes67?fields=${TX_PICK.fields}&flow=${TX_PICK.flow}`)]);
+    const [all, transmitterReply] = await Promise.all([this.call('/api/bitspitters'), this.call(`/api/aes67?fields=${TRANSMITTER_PICK.fields}&flow=${TRANSMITTER_PICK.flow}`)]);
     const list: any[] = Array.isArray(all?.spitters) ? all.spitters : [];
-    for (const s of list) this.takeFlow(s);
-    if (all) this.refused = list.find((s) => s && 'refused' in s)?.refused ?? null;
-    this.takeTxs(tx);
+    for (const spitter of list) this.takeFlow(spitter);
+    if (all) this.refused = list.find((spitter) => spitter && 'refused' in spitter)?.refused ?? null;
+    this.takeTxs(transmitterReply);
     if (this.boundTo) this.paint(this.boundTo);
   }
 
   /** Sends a change of flow n and keeps the reply (`key`: the selector of the key that sent it). Why: ACTIVE and each pair key. */
-  private async postFlow(n: number, body: unknown, key?: string): Promise<void> {
-    this.takeFlow(await this.call(`/api/bitspitter/${n}`, body, key));
+  private async postFlow(channelCount: number, body: unknown, key?: string): Promise<void> {
+    this.takeFlow(await this.call(`/api/bitspitter/${channelCount}`, body, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 
-  /** Sends a change of a transmitter and keeps the reply (`key`: the selector of the key that sent it). Why: TX and NETWORK. */
+  /** Sends a change of a transmitter and keeps the reply (`key`: the selector of the key that sent it). Why: `TX` and NETWORK. */
   private async postTx(body: unknown, key?: string): Promise<void> {
-    this.takeTxs(await this.call('/api/aes67', { ...(body as object), ...TX_PICK }, key));
+    this.takeTxs(await this.call('/api/aes67', { ...(body as object), ...TRANSMITTER_PICK }, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 
@@ -294,41 +294,41 @@ export class BitSpitterSetPanel {
   paint(root: HTMLElement): void {
     const panel = root.querySelector('.rc-bsset-panel');
     if (!panel) return;
-    const n = this.sel, f = this.flows.get(n)!, tx = this.txs.get(n)!, up = this.tap === true;
+    const channelCount = this.sel, flow = this.flows.get(channelCount)!, transmitter = this.txs.get(channelCount)!, up = this.tap === true;
     // Each ring: the screen shows the state; BACK and NEXT point round the ring. The flow's are green while it is on the wire.
-    panel.querySelectorAll<HTMLElement>('.dm-step[data-step]').forEach((grp) => {
-      const own = SET_RINGS[grp.dataset.step!];
+    panel.querySelectorAll<HTMLElement>('.dm-step[data-step]').forEach((stepGroup) => {
+      const own = SET_RINGS[stepGroup.dataset.step!];
       if (own) {
-        const a = grp.dataset.step!;
-        paintStep(grp, own, a === 'bsset-q' ? tx.quality : String(n), (v) => ({ [a]: v }), up && f.active && tx.running);
+        const ring = stepGroup.dataset.step!;
+        paintStep(stepGroup, own, ring === 'bsset-q' ? transmitter.quality : String(channelCount), (value) => ({ [ring]: value }), up && flow.active && transmitter.running);
         return;
       }
-      const [i, key] = grp.dataset.step!.split(':') as [string, keyof Spitter8Pair];
-      const col = COLS.find((c) => c.key === key), p = f.pairs[+i];
-      if (col && p) paintStep(grp, col.opts, col.opts.find(([v]) => lit(key, v, p))?.[0] ?? '', (v) => stepAttrs(grp.dataset.step!, v));
+      const [pairIndex, key] = stepGroup.dataset.step!.split(':') as [string, keyof Spitter8Pair];
+      const group = PAIR_GROUPS.find((candidate) => candidate.key === key), pair = flow.pairs[+pairIndex];
+      if (group && pair) paintStep(stepGroup, group.opts, group.opts.find(([value]) => lit(key, value, pair))?.[0] ?? '', (value) => stepAttributes(stepGroup.dataset.step!, value));
     });
-    panel.querySelectorAll('[data-bsset-row]').forEach((row) => row.classList.toggle('playing', up && f.active));
-    const btn = (act: string, on: boolean, yes: string, no: string) => {
-      const b = panel.querySelector<HTMLButtonElement>(`[data-bsset-act="${act}"]`);
-      if (!b) return;
-      b.classList.toggle('active', up && on);
-      b.disabled = this.tap === false;
-      b.title = up && on ? yes : no;
+    panel.querySelectorAll('[data-bsset-row]').forEach((row) => row.classList.toggle('playing', up && flow.active));
+    const paintButton = (action: string, on: boolean, yes: string, no: string) => {
+      const button = panel.querySelector<HTMLButtonElement>(`[data-bsset-act="${action}"]`);
+      if (!button) return;
+      button.classList.toggle('active', up && on);
+      button.disabled = this.tap === false;
+      button.title = up && on ? yes : no;
     };
-    btn('active', f.active, 'ACTIVE', 'ACTIVATE');
-    btn('tx', tx.running, 'ON AIR', 'TRANSMIT');
+    paintButton('active', flow.active, 'ACTIVE', 'ACTIVATE');
+    paintButton('tx', transmitter.running, 'ON AIR', 'TRANSMIT');
     // TEST MODE (Tap #10): the refused keys keep their yellow alarm until the Tap refuses nothing.
     paintRefused(panel, this.refused);
     // On the wire: where it goes and what the network did to it (only what happened).
-    const w = panel.querySelector('#bssetWire');
-    if (w) {
-      const hits = IMPAIR_LABELS.map(([k, l]) => [tx.impairments?.[k] ?? 0, l] as const).filter(([v]) => v > 0).map(([v, l]) => `${v} ${l}`);
-      w.textContent = up && tx.running ? [tx.multicast_ip, ...hits].filter(Boolean).join(' · ') : '';
+    const wireLine = panel.querySelector('#bssetWire');
+    if (wireLine) {
+      const hits = IMPAIRMENT_LABELS.map(([counter, label]) => [transmitter.impairments?.[counter] ?? 0, label] as const).filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+      wireLine.textContent = up && transmitter.running ? [transmitter.multicast_ip, ...hits].filter(Boolean).join(' · ') : '';
     }
-    const st = panel.querySelector('#bssetStatus');
-    if (st) {
-      st.textContent = this.tap === false ? 'needs the TAP' : tx.error ?? '';
-      st.classList.toggle('warn', this.tap === false || !!tx.error);
+    const statusLine = panel.querySelector('#bssetStatus');
+    if (statusLine) {
+      statusLine.textContent = this.tap === false ? 'needs the TAP' : transmitter.error ?? '';
+      statusLine.classList.toggle('warn', this.tap === false || !!transmitter.error);
     }
   }
 }
