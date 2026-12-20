@@ -1,0 +1,11 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* M446 McCURDY OT157 (ot157-panel.ts): the black module, white silk-screen. Loaded with the face (import), not at launch. */
+.wbs-mod.mc-ot157 {
+  --wbs-plate: linear-gradient(90deg, #1c1c1e 0%, #0d0d0e 8%, #0a0a0b 92%, #161617 100%);
+  --wbs-ink: #f2f2ee; --wbs-legend: #f2f2ee;
+}
+.mc-ot-well { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
+.mc-ot-face { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+.mc-ot-face .mc-silk { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 600; fill: #f2f2ee; letter-spacing: 0.04em; }
+.mc-ot-face .mc-meter-text { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #222222; }
+.mc-ot-face [tabindex]:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); outline-offset: 2px; }

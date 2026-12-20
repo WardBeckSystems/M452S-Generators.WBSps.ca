@@ -203,6 +203,8 @@ export class GeneratorsView {
       this.podHost.replaceChildren(podPanel); // The bay is the whole tab.
       this.podRoot = this.podHost;
     }
+    // The M446 McCURDY OT157 oscillator at the end of the reference tones bay: its face is loaded now, apart (ot157-panel.ts).
+    if (podPanel) void import('./ot157-panel').then((ot157) => ot157.mountOt157(podPanel as HTMLElement));
     // A stereo VU (Volume Unit) meter on each reference tone, from the host (the router's meter for that tone).
     const meterSlots = [...(this.podRoot.querySelectorAll<HTMLElement>('[data-pod-vu]'))];
     if (this.podMeter && meterSlots.length) {

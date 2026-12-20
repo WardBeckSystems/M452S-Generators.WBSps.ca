@@ -51,6 +51,25 @@
       ]
     },
     {
+      "model": "M446",
+      "name": "McCurdy OT157 Multi-Frequency Oscillator",
+      "foot": "OSCILLATOR",
+      "does": "A SINE, 20 HZ TO 20 KHZ, -50 TO +18 DBU",
+      "view": "reftones",
+      "archive": null,
+      "from": null,
+      "homage": "McCurdy OT157",
+      "core": { "repo": "WardBeckSystems/M452S-Generators.WBSps.ca", "path": "web/views/ot157-panel.ts", "crate": null },
+      "engine": null,
+      "io": { "in": "none", "out": "audio" },
+      "guide": [
+        "TURN RANGE to x100 and FREQUENCY to 10: 1 kHz.",
+        "TURN OUTPUT LEVEL to 0 (0 dBu = -18 dBFS).",
+        "PUSH the toggle to ON. The tone plays here.",
+        "WATCH the edgewise meter show the level sent."
+      ]
+    },
+    {
       "model": "M452S",
       "name": "Bit Spitter",
       "foot": "BIT SPITTER",
