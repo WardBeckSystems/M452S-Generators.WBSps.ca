@@ -29,24 +29,24 @@ import { keyRefused, paintRefused, refusedOf } from '../../../src/views/xtm/lib/
 
 /** The Tap's address. Why: the panel talks to the Tap. */
 const TAP = tapBase();
-/** The id of the arpeggio's flow and transmitter. Why: TX and the meters find it. */
-const TX_ID = 'wbs-flow-bit-spitter-arp';
-/** What the panel asks of /api/aes67: the running key of its one transmitter. Why: the whole answer is about 330 kB (XTM#42). */
-const TX_PICK = { fields: 'running', flow: TX_ID };
+/** The id of the arpeggio's flow and transmitter. Why: `TX` and the meters find it. */
+const TRANSMITTER_ID = 'wbs-flow-bit-spitter-arp';
+/** What the panel asks of /api/aes67: the running key of its one transmitter. Why: the whole answer is about 330 kilobytes (XTM (Ward-Beck XTM console) issue 42). */
+const TRANSMITTER_PICK = { fields: 'running', flow: TRANSMITTER_ID };
 /** The steps of the song (4 bars of sixteenths). Why: the same as the Tap's STEPS. */
 const STEPS = 64;
 /** The pitches of a roll (4 octaves). Why: the same as the Tap's range. */
 const PITCHES = 48;
-/** The roll's canvas: one column for each pitch (COL_W px), one row for each sixteenth (ROW_H px), the keyboard on top (KEYS_H px). Why: the size of the drawing. */
-const COL_W = 4;
-/** See COL_W. */
-const ROW_H = 5;
-/** See COL_W. */
-const KEYS_H = 26;
+/** The roll's canvas: one column for each pitch (COLUMN_WIDTH pixels), one row for each sixteenth (ROW_HEIGHT pixels), the keyboard on top (KEYBOARD_HEIGHT pixels). Why: the size of the drawing. */
+const COLUMN_WIDTH = 4;
+/** See COLUMN_WIDTH. */
+const ROW_HEIGHT = 5;
+/** See COLUMN_WIDTH. */
+const KEYBOARD_HEIGHT = 26;
 /** One colour for each track: the same in the strip, the roll and the ghosts. Why: the user sees which track is which. */
 const HUES = [0, 30, 55, 140, 180, 215, 265, 310];
 /** The note lengths (steps, label). Why: the length of a new note. */
-const LENS: [number, string][] = [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1 bar']];
+const NOTE_LENGTHS: [number, string][] = [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1 bar']];
 /** The LEVEL keys (dBFS; null = OFF). Why: each track's level. */
 const LEVELS: [number | null, string][] = [[0, '0'], [-6, '-6'], [-12, '-12'], [-20, '-20'], [null, 'OFF']];
 /** The note names. Why: the title of a key or note. */
@@ -70,7 +70,7 @@ const DRUMS: [string, string, string][] = [
   ['hat_open', 'Open hat', 'M0 5L1 1L2 9L3 2L4 8L5 2L6 8L7 3L8 7L9 3L10 7L11 3.5L12 6.5L13 3.5L14 6.5L15 4L16 6L17 4L18 6L19 4.5L20 5.5L22 5L24 5'],
 ];
 /** Is true for a drum voice. Why: a drum's roll and module are different. */
-const isDrum = (w: string) => DRUMS.some(([k]) => k === w);
+const isDrum = (wave: string) => DRUMS.some(([key]) => key === wave);
 /** A drum's TUNE and DECAY keys: [value, cap]. Hats tune in kHz (the high-pass). Why: the drum rows of a module. */
 const DRUM_KEYS: Record<string, { tune: [number, string][]; decay: [number, string][] }> = {
   kick: { tune: [[40, '40'], [50, '50'], [60, '60'], [80, '80']], decay: [[150, '150'], [300, '300'], [500, '500'], [800, '800']] },
@@ -89,7 +89,7 @@ interface Song { active: boolean; running: boolean; bpm: number; base_midi: numb
 /** The host draws a flow's 8-channel meters into `host`; the function that it gives draws them again. Why: the arpeggio's meter module. */
 export type MeterRackFactory = (host: HTMLElement, flowId: string) => () => void;
 
-/** The arpeggio modules: HTML, clicks, polls, paint, rolls and API card. Why: generators-view.ts puts them in the ARPEGGIO tab. */
+/** The arpeggio modules: HTML (HyperText Markup Language), clicks, polls, paint, rolls and API (Application Programming Interface) card. Why: generators-view.ts puts them in the ARPEGGIO tab. */
 export class ArpeggioPanel {
   /** The XTM's AMS-8 style meters (micro POD-22 rack), when the host offers them. */
   meters?: MeterRackFactory;
@@ -109,31 +109,31 @@ export class ArpeggioPanel {
     const top = '<div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M452M</span></div>'; // One model number: the foot tells the ten modules apart.
     // The label is the key (no icons on the caps): short names, the full name as its title.
     const CAP: Record<string, string> = { sine: 'SIN', triangle: 'TRI', saw: 'SAW', square: 'SQR', pluck: 'PLK', kick: 'KICK', snare: 'SNR', hat_closed: 'CH', hat_open: 'OH' };
-    const keys = (list: [string, string, string][]) => list.map(([w, l]) =>
-      `<button type="button" class="wbs-key rc-arp-voice" data-arp-wave="${w}" title="${l}">${CAP[w]}</button>`).join('');
-    const channel = (i: number) => `
-        <section class="wbs-mod rc-arp-ch-mod" data-arp-trk="${i}" style="--arp-hue:${HUES[i]}">
+    const keys = (voices: [string, string, string][]) => voices.map(([wave, label]) =>
+      `<button type="button" class="wbs-key rc-arp-voice" data-arp-wave="${wave}" title="${label}">${CAP[wave]}</button>`).join('');
+    const channel = (trackIndex: number) => `
+        <section class="wbs-mod rc-arp-ch-mod" data-arp-trk="${trackIndex}" style="--arp-hue:${HUES[trackIndex]}">
           ${top}
-          <div class="rc-arp-name"><b>${i + 1}</b><span></span></div>
-          <div class="rc-arp-set" role="group" aria-label="CH ${i + 1} voice">
+          <div class="rc-arp-name"><b>${trackIndex + 1}</b><span></span></div>
+          <div class="rc-arp-set" role="group" aria-label="CH ${trackIndex + 1} voice">
           <div class="wbs-mod-grp" data-title="TONE"><div class="wbs-keys" style="--wbs-keys:${TONES.length}" role="group" aria-label="Tone">${keys(TONES)}</div></div>
           <div class="wbs-mod-grp" data-title="DRUM"><div class="wbs-keys" style="--wbs-keys:${DRUMS.length}" role="group" aria-label="Drum">${keys(DRUMS)}</div></div>
-          <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-keys" style="--wbs-keys:5">${LEVELS.map(([v, l]) =>
-            `<button type="button" class="wbs-key" data-arp-level="${v === null ? 'off' : v}">${l}</button>`).join('')}</div></div>
+          <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-keys" style="--wbs-keys:5">${LEVELS.map(([level, label]) =>
+            `<button type="button" class="wbs-key" data-arp-level="${level === null ? 'off' : level}">${label}</button>`).join('')}</div></div>
           <div class="wbs-mod-grp rc-arp-tune" data-title="TUNE Hz"><div class="wbs-keys" style="--wbs-keys:${ROW_KEYS}"></div></div>
           <div class="wbs-mod-grp rc-arp-decay" data-title="DECAY ms"><div class="wbs-keys" style="--wbs-keys:${ROW_KEYS}"></div></div>
           </div>
-          <button type="button" class="rc-arp-screw" data-arp-screw aria-expanded="false" title="CH ${i + 1} voice: tone or drum, level, tune, decay"></button>
-          <canvas class="rc-arp-roll" data-arp-roll="${i}" width="${PITCHES * COL_W}" height="${KEYS_H + STEPS * ROW_H}" aria-label="CH ${i + 1} roll: click to add or remove a note"></canvas>
-          <div class="wbs-mod-does">CH ${i + 1}</div>
+          <button type="button" class="rc-arp-screw" data-arp-screw aria-expanded="false" title="CH ${trackIndex + 1} voice: tone or drum, level, tune, decay"></button>
+          <canvas class="rc-arp-roll" data-arp-roll="${trackIndex}" width="${PITCHES * COLUMN_WIDTH}" height="${KEYBOARD_HEIGHT + STEPS * ROW_HEIGHT}" aria-label="CH ${trackIndex + 1} roll: click to add or remove a note"></canvas>
+          <div class="wbs-mod-does">CH ${trackIndex + 1}</div>
         </section>`;
     return `
       <div class="rc-arp-panel wbs-bay">
         <!-- Only modules (XTM docs/MODULE-CONTRACT.md): one module for each channel (voice, level, its roll), the meters, ARP. -->
-        ${Array.from({ length: TRACKS }, (_, i) => channel(i)).join('')}
+        ${Array.from({ length: TRACKS }, (_, trackIndex) => channel(trackIndex)).join('')}
         <section class="wbs-mod rc-arp-tracks-mod">
           ${top}<div class="wbs-mod-does">TRACKS</div>
-          <div class="rc-arp-tracks">${Array.from({ length: TRACKS }, (_, i) => `<div class="rc-arp-vu" data-meter-ch="${i}" title="CH ${i + 1} level"></div>`).join('')}</div>
+          <div class="rc-arp-tracks">${Array.from({ length: TRACKS }, (_, trackIndex) => `<div class="rc-arp-vu" data-meter-ch="${trackIndex}" title="CH ${trackIndex + 1} level"></div>`).join('')}</div>
         </section>
         <section class="wbs-mod">
           ${top}<div class="wbs-mod-does">ARP</div>
@@ -142,7 +142,7 @@ export class ArpeggioPanel {
             <button type="button" class="wbs-key" data-arp="tx" title="AES67 .22 · 8 ch L24 48k on the network">TX</button></div></div>
           <div class="wbs-mod-grp" data-title="TEMPO"><div class="wbs-keys">
             <button type="button" class="wbs-key" data-arp="slower" title="Slower">−</button><span class="wbs-mod-label rc-arp-bpm" id="arpBpm">—</span><button type="button" class="wbs-key" data-arp="faster" title="Faster">+</button></div></div>
-          <div class="wbs-mod-grp rc-arp-len" data-title="NOTE"><div class="wbs-keys" role="group" aria-label="Note length">${LENS.map(([v, l]) => `<button type="button" class="wbs-key" data-arp-len="${v}">${l}</button>`).join('')}</div></div>
+          <div class="wbs-mod-grp rc-arp-len" data-title="NOTE"><div class="wbs-keys" role="group" aria-label="Note length">${NOTE_LENGTHS.map(([steps, label]) => `<button type="button" class="wbs-key" data-arp-len="${steps}">${label}</button>`).join('')}</div></div>
           <div class="wbs-mod-grp" data-title="SONG"><div class="wbs-keys" style="--wbs-keys:2"><button type="button" class="wbs-key" data-arp="generate" title="Write a new 8-channel song">NEW</button><button type="button" class="wbs-key" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
         </section>
       </div>`;
@@ -154,42 +154,42 @@ export class ArpeggioPanel {
     this.boundTo = root;
     const panel = root.querySelector<HTMLElement>('.rc-arp-panel');
     if (!panel) return;
-    panel.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      const b = t.closest<HTMLButtonElement>('button');
-      if (b) return this.button(b);
-      const cv = t.closest<HTMLCanvasElement>('canvas.rc-arp-roll');
-      if (cv && this.song) {
-        const tk = +cv.dataset.arpRoll!;
-        const r = cv.getBoundingClientRect();
-        const x = ((e as MouseEvent).clientX - r.left) * (cv.width / r.width);
-        const y = ((e as MouseEvent).clientY - r.top) * (cv.height / r.height) - KEYS_H;
-        const step = Math.floor(y / ROW_H);
-        if (y < 0 || step < 0 || step >= STEPS) return;
-        this.sel = tk;
-        const tr = this.song.tracks[tk];
-        if (!tr) return;
+    panel.addEventListener('click', (clickEvent) => {
+      const target = clickEvent.target as HTMLElement;
+      const button = target.closest<HTMLButtonElement>('button');
+      if (button) return this.button(button);
+      const canvas = target.closest<HTMLCanvasElement>('canvas.rc-arp-roll');
+      if (canvas && this.song) {
+        const trackIndex = +canvas.dataset.arpRoll!;
+        const bounds = canvas.getBoundingClientRect();
+        const horizontalPosition = ((clickEvent as MouseEvent).clientX - bounds.left) * (canvas.width / bounds.width);
+        const verticalPosition = ((clickEvent as MouseEvent).clientY - bounds.top) * (canvas.height / bounds.height) - KEYBOARD_HEIGHT;
+        const step = Math.floor(verticalPosition / ROW_HEIGHT);
+        if (verticalPosition < 0 || step < 0 || step >= STEPS) return;
+        this.sel = trackIndex;
+        const track = this.song.tracks[trackIndex];
+        if (!track) return;
         // A drum: the lane is the track; a hit has no pitch.
-        if (isDrum(tr.wave)) {
-          const i = tr.notes.findIndex((n) => n[0] === step);
-          if (i >= 0) tr.notes.splice(i, 1); else tr.notes.push([step, 1, 0, 0.8]);
-          this.drawRoll(cv);
-          void this.post({ toggle: { track: tk, step } });
+        if (isDrum(track.wave)) {
+          const noteIndex = track.notes.findIndex((note) => note[0] === step);
+          if (noteIndex >= 0) track.notes.splice(noteIndex, 1); else track.notes.push([step, 1, 0, 0.8]);
+          this.drawRoll(canvas);
+          void this.post({ toggle: { track: trackIndex, step } });
           return;
         }
-        const pitch = Math.floor(x / COL_W);
+        const pitch = Math.floor(horizontalPosition / COLUMN_WIDTH);
         if (pitch < 0 || pitch >= PITCHES) return;
         // Draw it now; the Tap's answer corrects it.
-        const i = tr.notes.findIndex((n) => n[2] === pitch && (step - n[0] + STEPS) % STEPS < n[1]);
-        if (i >= 0) tr.notes.splice(i, 1); else tr.notes.push([step, this.len, pitch, 0.8]);
-        this.drawRoll(cv);
-        void this.post({ toggle: { track: tk, step, pitch, len: this.len } });
+        const noteIndex = track.notes.findIndex((note) => note[2] === pitch && (step - note[0] + STEPS) % STEPS < note[1]);
+        if (noteIndex >= 0) track.notes.splice(noteIndex, 1); else track.notes.push([step, this.len, pitch, 0.8]);
+        this.drawRoll(canvas);
+        void this.post({ toggle: { track: trackIndex, step, pitch, len: this.len } });
       }
     });
     // The eight meters in their own module (micro POD-22 pairs).
-    const mh = panel.querySelector<HTMLElement>('.rc-arp-tracks');
-    if (mh && this.meters) this.drawMeters = this.meters(mh, TX_ID);
-    else panel.querySelectorAll('.rc-arp-vu').forEach((v) => v.remove());
+    const meterHost = panel.querySelector<HTMLElement>('.rc-arp-tracks');
+    if (meterHost && this.meters) this.drawMeters = this.meters(meterHost, TRANSMITTER_ID);
+    else panel.querySelectorAll('.rc-arp-vu').forEach((meterSlot) => meterSlot.remove());
     // Lazy: polled and drawn only while on screen.
     this.stops.forEach((stop) => stop());
     this.stops = [
@@ -202,7 +202,7 @@ export class ArpeggioPanel {
   }
 
   /**
-   * Calls the Tap (GET, or POST with `body`) and gives the JSON, or null. It records whether the Tap answers.
+   * Calls the Tap (GET, or POST with `body`) and gives the JSON (JavaScript Object Notation), or null. It records whether the Tap answers.
    *
    * - `key`: the selector of the key that sent the POST. A 409 refusal (TEST MODE off) puts the yellow dot alarm on
    *   it and gives null.
@@ -211,15 +211,15 @@ export class ArpeggioPanel {
    */
   private async call(path: string, body?: unknown, key?: string): Promise<any> {
     try {
-      const r = await fetch(`${TAP}${path}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const d = await r.json();
+      const response = await fetch(`${TAP}${path}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const reply = await response.json();
       this.tap = true;
-      const why = refusedOf(r.status, d);
+      const why = refusedOf(response.status, reply);
       if (why) {
         if (key) keyRefused(this.boundTo?.querySelector('.rc-arp-panel'), key, why);
         return null;
       }
-      return d;
+      return reply;
     } catch {
       this.tap = false;
       return null;
@@ -227,265 +227,265 @@ export class ArpeggioPanel {
   }
 
   /** Keeps the song from a Tap reply and sets the playhead. Why: the poll and each POST. */
-  private take(d: any): void {
-    if (!d || !Array.isArray(d.tracks)) return;
-    this.song = d as Song;
-    this.head = { step: d.step ?? 0, at: performance.now() };
+  private take(reply: any): void {
+    if (!reply || !Array.isArray(reply.tracks)) return;
+    this.song = reply as Song;
+    this.head = { step: reply.step ?? 0, at: performance.now() };
   }
 
-  /** Keeps the transmitter's state from a /api/aes67 reply. Why: the TX key. */
-  private takeTx(d: any): void {
-    const t = (d?.transmitters ?? []).find((x: any) => x.flow_id === TX_ID);
-    if (t) this.tx = !!t.running;
+  /** Keeps the transmitter's state from a /api/aes67 reply. Why: the `TX` key. */
+  private takeTx(reply: any): void {
+    const transmitter = (reply?.transmitters ?? []).find((candidate: any) => candidate.flow_id === TRANSMITTER_ID);
+    if (transmitter) this.tx = !!transmitter.running;
   }
 
   /** Reads the song and the transmitter, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
-    const [s, tx] = await Promise.all([this.call('/api/arpeggio'), this.call(`/api/aes67?fields=${TX_PICK.fields}&flow=${TX_PICK.flow}`)]);
-    this.take(s);
-    this.takeTx(tx);
+    const [song, transmitterReply] = await Promise.all([this.call('/api/arpeggio'), this.call(`/api/aes67?fields=${TRANSMITTER_PICK.fields}&flow=${TRANSMITTER_PICK.flow}`)]);
+    this.take(song);
+    this.takeTx(transmitterReply);
     this.paint();
   }
 
   /** Sends a change of the song and keeps the reply (`key`: the selector of the key that sent it). Why: each key and roll click. */
   private async post(body: unknown, key?: string): Promise<void> {
-    const d = await this.call('/api/arpeggio', body, key);
-    if (d?.error) { this.status(d.error); return; }
-    this.take(d);
+    const reply = await this.call('/api/arpeggio', body, key);
+    if (reply?.error) { this.status(reply.error); return; }
+    this.take(reply);
     this.paint();
   }
 
   /** Shows a message on the panel. Why: the Tap is off or an error. */
-  private status(msg: string): void {
-    const el = this.boundTo?.querySelector<HTMLElement>('#arpStatus');
-    if (el) el.textContent = msg;
+  private status(message: string): void {
+    const statusElement = this.boundTo?.querySelector<HTMLElement>('#arpStatus');
+    if (statusElement) statusElement.textContent = message;
   }
 
-  /** Applies a key: voice, level, TUNE / DECAY, transport, tempo, length, NEW / CLEAR, TX. Why: each click on a key. */
-  private button(b: HTMLButtonElement): void {
-    const d = b.dataset, s = this.song;
+  /** Applies a key: voice, level, TUNE / DECAY, transport, tempo, length, NEW / CLEAR, `TX`. Why: each click on a key. */
+  private button(button: HTMLButtonElement): void {
+    const keyData = button.dataset, song = this.song;
     // Behind the bottom screw (user, 2026-12-07: "this should all be behind the bottom screw"): the channel's voice.
-    if (d.arpScrew !== undefined) {
-      const m = b.closest<HTMLElement>('.rc-arp-ch-mod')!;
-      const open = m.classList.toggle('rc-arp-open');
-      b.setAttribute('aria-expanded', String(open));
+    if (keyData.arpScrew !== undefined) {
+      const module = button.closest<HTMLElement>('.rc-arp-ch-mod')!;
+      const open = module.classList.toggle('rc-arp-open');
+      button.setAttribute('aria-expanded', String(open));
       return;
     }
-    if (d.arpLen) { this.len = +d.arpLen; return this.paint(); }
-    const trk = b.closest<HTMLElement>('[data-arp-trk]');
-    if (trk) this.sel = +trk.dataset.arpTrk!;
-    if (!s) return;
-    if (d.arpWave) return void this.post({ tracks: this.only({ wave: d.arpWave }) });
-    if (d.arpLevel !== undefined) return void this.post({ tracks: this.only({ level_db: d.arpLevel === 'off' ? null : +d.arpLevel }) });
-    if (d.arpTune) return void this.post({ tracks: this.only({ tune_hz: +d.arpTune }) });
-    if (d.arpDecay) return void this.post({ tracks: this.only({ decay_ms: +d.arpDecay }) });
-    switch (d.arp) {
-      case 'play': return void this.post({ active: !s.active }, '[data-arp="play"]');
+    if (keyData.arpLen) { this.len = +keyData.arpLen; return this.paint(); }
+    const trackModule = button.closest<HTMLElement>('[data-arp-trk]');
+    if (trackModule) this.sel = +trackModule.dataset.arpTrk!;
+    if (!song) return;
+    if (keyData.arpWave) return void this.post({ tracks: this.only({ wave: keyData.arpWave }) });
+    if (keyData.arpLevel !== undefined) return void this.post({ tracks: this.only({ level_db: keyData.arpLevel === 'off' ? null : +keyData.arpLevel }) });
+    if (keyData.arpTune) return void this.post({ tracks: this.only({ tune_hz: +keyData.arpTune }) });
+    if (keyData.arpDecay) return void this.post({ tracks: this.only({ decay_ms: +keyData.arpDecay }) });
+    switch (keyData.arp) {
+      case 'play': return void this.post({ active: !song.active }, '[data-arp="play"]');
       case 'tx': {
         const on = !this.tx;
-        // Silence on the network helps nobody: TX also plays the song.
-        if (on && !s.active) void this.post({ active: true }, '[data-arp="play"]');
-        void this.call('/api/aes67', { flow_id: TX_ID, enabled: on, ...TX_PICK }, '[data-arp="tx"]').then((x) => { this.takeTx(x); this.paint(); });
+        // Silence on the network helps nobody: `TX` also plays the song.
+        if (on && !song.active) void this.post({ active: true }, '[data-arp="play"]');
+        void this.call('/api/aes67', { flow_id: TRANSMITTER_ID, enabled: on, ...TRANSMITTER_PICK }, '[data-arp="tx"]').then((reply) => { this.takeTx(reply); this.paint(); });
         return;
       }
-      case 'slower': return void this.post({ bpm: Math.max(40, s.bpm - 4) });
-      case 'faster': return void this.post({ bpm: Math.min(240, s.bpm + 4) });
+      case 'slower': return void this.post({ bpm: Math.max(40, song.bpm - 4) });
+      case 'faster': return void this.post({ bpm: Math.min(240, song.bpm + 4) });
       case 'generate': return void this.post({ generate: null });
       case 'clear': return void this.post({ clear: true });
     }
   }
 
   /** Gives the Tap API call of an arpeggio control, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
-  apiOf(el: Element): ApiTarget | null {
-    const h = el as HTMLElement;
-    if ((h.tagName !== 'BUTTON' && !h.matches('canvas.rc-arp-roll')) || !this.boundTo?.contains(h) || !h.closest('.rc-arp-panel')) return null;
-    const trk = h.closest<HTMLElement>('[data-arp-trk]');
-    if (trk) this.sel = +trk.dataset.arpTrk!;
-    const s = this.song, d = h.dataset, tr = s?.tracks[this.sel];
+  apiOf(element: Element): ApiTarget | null {
+    const hovered = element as HTMLElement;
+    if ((hovered.tagName !== 'BUTTON' && !hovered.matches('canvas.rc-arp-roll')) || !this.boundTo?.contains(hovered) || !hovered.closest('.rc-arp-panel')) return null;
+    const trackModule = hovered.closest<HTMLElement>('[data-arp-trk]');
+    if (trackModule) this.sel = +trackModule.dataset.arpTrk!;
+    const song = this.song, keyData = hovered.dataset, track = song?.tracks[this.sel];
     const module = 'M452M Arpeggio';
-    const does = `An 8-channel song on its own flow (${TX_ID}) and AES67 transmitter (.22); the Audio Tap plays it`;
+    const does = `An 8-channel song on its own flow (${TRANSMITTER_ID}) and AES67 transmitter (.22); the Audio Tap plays it`;
     const post = (control: string, value: string, range: string, body: Record<string, unknown>, read: string): ApiTarget =>
       ({ module, does, control, value, range, method: 'POST', path: '/api/arpeggio', body, read: `/api/arpeggio → ${read}` });
-    const ch = `CH ${this.sel + 1}`;
-    const off = (v: number | null | undefined) => (v === null ? 'OFF' : v === undefined ? '—' : String(v));
-    if (h.matches('canvas.rc-arp-roll')) {
-      const drum = isDrum(tr?.wave ?? '');
-      return post(`ROLL (${ch})`, `${tr?.notes.length ?? 0} notes`, drum ? 'step 0 … 63: a hit on or off' : 'step 0 … 63 · pitch 0 … 47 (from base_midi) · len in sixteenths: a note on or off',
+    const channelName = `CH ${this.sel + 1}`;
+    const levelText = (level: number | null | undefined) => (level === null ? 'OFF' : level === undefined ? '—' : String(level));
+    if (hovered.matches('canvas.rc-arp-roll')) {
+      const drum = isDrum(track?.wave ?? '');
+      return post(`ROLL (${channelName})`, `${track?.notes.length ?? 0} notes`, drum ? 'step 0 … 63: a hit on or off' : 'step 0 … 63 · pitch 0 … 47 (from base_midi) · len in sixteenths: a note on or off',
         { toggle: drum ? { track: this.sel, step: 0 } : { track: this.sel, step: 0, pitch: 24, len: this.len } }, `tracks[${this.sel}].notes`);
     }
-    if (d.arpLen) {
-      return { module, does, control: 'NOTE', value: LENS.find(([v]) => v === this.len)?.[1] ?? String(this.len), range: LENS.map(([, l]) => l).join(' | '),
+    if (keyData.arpLen) {
+      return { module, does, control: 'NOTE', value: NOTE_LENGTHS.find(([steps]) => steps === this.len)?.[1] ?? String(this.len), range: NOTE_LENGTHS.map(([, label]) => label).join(' | '),
         method: 'LOCAL', path: 'the length a click on the roll writes: toggle.len in POST /api/arpeggio' };
     }
-    if (d.arpWave) return post(`${ch} VOICE`, tr?.wave ?? '—', [...TONES, ...DRUMS].map(([w]) => w).join(' | '), { tracks: this.only({ wave: d.arpWave }) }, `tracks[${this.sel}].wave`);
-    if (d.arpLevel !== undefined) {
-      return post(`${ch} LEVEL`, `${off(tr?.level_db)} dBFS`, LEVELS.map(([, l]) => l).join(' | ') + ' dBFS (OFF: null)',
-        { tracks: this.only({ level_db: d.arpLevel === 'off' ? null : +d.arpLevel }) }, `tracks[${this.sel}].level_db`);
+    if (keyData.arpWave) return post(`${channelName} VOICE`, track?.wave ?? '—', [...TONES, ...DRUMS].map(([wave]) => wave).join(' | '), { tracks: this.only({ wave: keyData.arpWave }) }, `tracks[${this.sel}].wave`);
+    if (keyData.arpLevel !== undefined) {
+      return post(`${channelName} LEVEL`, `${levelText(track?.level_db)} dBFS`, LEVELS.map(([, label]) => label).join(' | ') + ' dBFS (OFF: null)',
+        { tracks: this.only({ level_db: keyData.arpLevel === 'off' ? null : +keyData.arpLevel }) }, `tracks[${this.sel}].level_db`);
     }
-    if (d.arpTune) {
-      const k = DRUM_KEYS[tr?.wave ?? '']?.tune;
-      return post(`${ch} TUNE`, `${tr?.tune_hz ?? '—'} Hz`, k ? `${k[0][0]} … ${k[k.length - 1][0]} Hz` : 'drums only', { tracks: this.only({ tune_hz: +d.arpTune }) }, `tracks[${this.sel}].tune_hz`);
+    if (keyData.arpTune) {
+      const drumKeys = DRUM_KEYS[track?.wave ?? '']?.tune;
+      return post(`${channelName} TUNE`, `${track?.tune_hz ?? '—'} Hz`, drumKeys ? `${drumKeys[0][0]} … ${drumKeys[drumKeys.length - 1][0]} Hz` : 'drums only', { tracks: this.only({ tune_hz: +keyData.arpTune }) }, `tracks[${this.sel}].tune_hz`);
     }
-    if (d.arpDecay) {
-      return post(`${ch} DECAY`, `${tr?.decay_ms ?? '—'} ms`, '10 … 2000 ms (to fall 60 dB)', { tracks: this.only({ decay_ms: +d.arpDecay }) }, `tracks[${this.sel}].decay_ms`);
+    if (keyData.arpDecay) {
+      return post(`${channelName} DECAY`, `${track?.decay_ms ?? '—'} ms`, '10 … 2000 ms (to fall 60 dB)', { tracks: this.only({ decay_ms: +keyData.arpDecay }) }, `tracks[${this.sel}].decay_ms`);
     }
-    const bpm = s?.bpm ?? 120;
-    switch (d.arp) {
-      case 'play': return post('PLAY', s?.active ? 'playing' : 'stopped', 'true | false', { active: !s?.active }, 'active');
+    const bpm = song?.bpm ?? 120;
+    switch (keyData.arp) {
+      case 'play': return post('PLAY', song?.active ? 'playing' : 'stopped', 'true | false', { active: !song?.active }, 'active');
       case 'tx': return { module, does, control: 'TX', value: this.tx ? 'on air' : 'off', range: 'true | false (TX on also plays the song)',
-        method: 'POST', path: '/api/aes67', body: { flow_id: TX_ID, enabled: !this.tx }, read: `/api/aes67 → transmitters[flow_id = ${TX_ID}].running` };
+        method: 'POST', path: '/api/aes67', body: { flow_id: TRANSMITTER_ID, enabled: !this.tx }, read: `/api/aes67 → transmitters[flow_id = ${TRANSMITTER_ID}].running` };
       case 'slower': return post('TEMPO −', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.max(40, bpm - 4) }, 'bpm');
       case 'faster': return post('TEMPO +', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.min(240, bpm + 4) }, 'bpm');
-      case 'generate': return post('NEW', s ? `seed ${s.seed}` : '—', 'null: a new song; a number: that seed\'s song', { generate: null }, 'seed');
-      case 'clear': return post('CLEAR', s ? `${s.tracks.reduce((n, t) => n + t.notes.length, 0)} notes` : '—', 'every track empty', { clear: true }, 'tracks[].notes');
+      case 'generate': return post('NEW', song ? `seed ${song.seed}` : '—', 'null: a new song; a number: that seed\'s song', { generate: null }, 'seed');
+      case 'clear': return post('CLEAR', song ? `${song.tracks.reduce((noteCount, track) => noteCount + track.notes.length, 0)} notes` : '—', 'every track empty', { clear: true }, 'tracks[].notes');
     }
     return null;
   }
 
   /** Gives a tracks list that changes only the selected track. Why: a POST changes one track. */
   private only(change: Partial<Track>): (Partial<Track> | null)[] {
-    return Array.from({ length: TRACKS }, (_, i) => (i === this.sel ? change : null));
+    return Array.from({ length: TRACKS }, (_, trackIndex) => (trackIndex === this.sel ? change : null));
   }
 
   /** Lights the keys and the strips of each module and ARP from the song. Why: each reply and click. */
   paint(): void {
     const root = this.boundTo, panel = root?.querySelector<HTMLElement>('.rc-arp-panel');
     if (!panel) return;
-    const s = this.song, up = this.tap === true;
-    if (!up || !s) {
+    const song = this.song, up = this.tap === true;
+    if (!up || !song) {
       this.status(this.tap === false ? 'The TAP is not running: the arpeggio plays in the TAP.' : '');
       panel.classList.add('rc-arp-off');
       return;
     }
     panel.classList.remove('rc-arp-off');
     this.status('');
-    const set = (sel: string, on: boolean, label?: string) => {
-      const b = panel.querySelector<HTMLElement>(sel);
-      if (!b) return;
-      b.classList.toggle('active', on);
-      if (label) b.title = `${label} ${on ? 'on' : 'off'}`;
+    const set = (selector: string, on: boolean, label?: string) => {
+      const button = panel.querySelector<HTMLElement>(selector);
+      if (!button) return;
+      button.classList.toggle('active', on);
+      if (label) button.title = `${label} ${on ? 'on' : 'off'}`;
     };
-    set('[data-arp="play"]', s.active, 'PLAY');
+    set('[data-arp="play"]', song.active, 'PLAY');
     set('[data-arp="tx"]', this.tx, 'TRANSMIT');
     // TEST MODE (Tap #10): the refused keys keep their yellow alarm until the Tap refuses nothing.
-    paintRefused(panel, (s as { refused?: string | null }).refused ?? null);
-    panel.querySelector('#arpBpm')!.textContent = `${Math.round(s.bpm)} BPM`;
-    panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((b) => b.classList.toggle('active', +b.dataset.arpLen! === this.len));
+    paintRefused(panel, (song as { refused?: string | null }).refused ?? null);
+    panel.querySelector('#arpBpm')!.textContent = `${Math.round(song.bpm)} BPM`;
+    panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((button) => button.classList.toggle('active', +button.dataset.arpLen! === this.len));
     // Each channel module: its name, voice, level, a drum's TUNE and DECAY (a tone has none: the rows are removed).
-    panel.querySelectorAll<HTMLElement>('.rc-arp-ch-mod').forEach((ctl) => {
-      const i = +ctl.dataset.arpTrk!, tr = s.tracks[i];
-      if (!tr) return;
-      const ckey = JSON.stringify([tr.name, tr.wave, tr.level_db, tr.tune_hz, tr.decay_ms]);
-      if (ctl.dataset.key === ckey) return;
-      ctl.dataset.key = ckey;
-      const v = [...TONES, ...DRUMS].find(([w]) => w === tr.wave);
-      ctl.querySelector('.rc-arp-name span')!.textContent = tr.name;
-      ctl.classList.toggle('rc-arp-muted', tr.level_db === null);
-      ctl.title = `CH ${i + 1} ${tr.name}: ${v?.[1] ?? tr.wave}, ${tr.level_db === null ? 'off' : `${tr.level_db} dBFS`}`;
-      ctl.querySelectorAll<HTMLElement>('[data-arp-wave]').forEach((b) => b.classList.toggle('active', b.dataset.arpWave === tr.wave));
-      ctl.querySelectorAll<HTMLElement>('[data-arp-level]').forEach((b) => b.classList.toggle('active', b.dataset.arpLevel === (tr.level_db === null ? 'off' : String(tr.level_db))));
-      const keys = DRUM_KEYS[tr.wave];
-      const hats = tr.wave.startsWith('hat');
-      const row = (sel: string, title: string, attr: string, list: [number, string][] | undefined, now: number | undefined, unit: string) => {
-        const g = ctl.querySelector<HTMLElement>(sel)!;
-        g.dataset.title = title;
-        g.hidden = !list;
-        g.querySelector('.wbs-keys')!.innerHTML = (list ?? []).map(([val, l]) =>
-          `<button type="button" class="wbs-key${val === now ? ' active' : ''}" data-arp-${attr}="${val}" title="${val} ${unit}">${l}</button>`).join('');
+    panel.querySelectorAll<HTMLElement>('.rc-arp-ch-mod').forEach((module) => {
+      const trackIndex = +module.dataset.arpTrk!, track = song.tracks[trackIndex];
+      if (!track) return;
+      const paintKey = JSON.stringify([track.name, track.wave, track.level_db, track.tune_hz, track.decay_ms]);
+      if (module.dataset.key === paintKey) return;
+      module.dataset.key = paintKey;
+      const voice = [...TONES, ...DRUMS].find(([wave]) => wave === track.wave);
+      module.querySelector('.rc-arp-name span')!.textContent = track.name;
+      module.classList.toggle('rc-arp-muted', track.level_db === null);
+      module.title = `CH ${trackIndex + 1} ${track.name}: ${voice?.[1] ?? track.wave}, ${track.level_db === null ? 'off' : `${track.level_db} dBFS`}`;
+      module.querySelectorAll<HTMLElement>('[data-arp-wave]').forEach((button) => button.classList.toggle('active', button.dataset.arpWave === track.wave));
+      module.querySelectorAll<HTMLElement>('[data-arp-level]').forEach((button) => button.classList.toggle('active', button.dataset.arpLevel === (track.level_db === null ? 'off' : String(track.level_db))));
+      const keys = DRUM_KEYS[track.wave];
+      const hats = track.wave.startsWith('hat');
+      const row = (selector: string, title: string, attribute: string, list: [number, string][] | undefined, now: number | undefined, unit: string) => {
+        const group = module.querySelector<HTMLElement>(selector)!;
+        group.dataset.title = title;
+        group.hidden = !list;
+        group.querySelector('.wbs-keys')!.innerHTML = (list ?? []).map(([value, label]) =>
+          `<button type="button" class="wbs-key${value === now ? ' active' : ''}" data-arp-${attribute}="${value}" title="${value} ${unit}">${label}</button>`).join('');
       };
-      row('.rc-arp-tune', hats ? 'TUNE kHz' : 'TUNE Hz', 'tune', keys?.tune, tr.tune_hz, 'Hz');
-      row('.rc-arp-decay', 'DECAY ms', 'decay', keys?.decay, tr.decay_ms, 'ms');
+      row('.rc-arp-tune', hats ? 'TUNE kHz' : 'TUNE Hz', 'tune', keys?.tune, track.tune_hz, 'Hz');
+      row('.rc-arp-decay', 'DECAY ms', 'decay', keys?.decay, track.decay_ms, 'ms');
     });
     this.draw();
   }
 
   /** Draws the roll of each channel. Why: the frame loop. */
   private draw(): void {
-    this.boundTo?.querySelectorAll<HTMLCanvasElement>('canvas.rc-arp-roll').forEach((cv) => this.drawRoll(cv));
+    this.boundTo?.querySelectorAll<HTMLCanvasElement>('canvas.rc-arp-roll').forEach((canvas) => this.drawRoll(canvas));
   }
 
   /** Gives the playhead's step now (fractional), or null while stopped. Why: the rolls' playhead and lit keys. */
   private pos(): number | null {
-    const s = this.song;
-    if (!s?.running) return null;
-    const spb = 60 / s.bpm / 4;
-    return (this.head.step + (performance.now() - this.head.at) / 1000 / spb) % STEPS;
+    const song = this.song;
+    if (!song?.running) return null;
+    const secondsPerStep = 60 / song.bpm / 4;
+    return (this.head.step + (performance.now() - this.head.at) / 1000 / secondsPerStep) % STEPS;
   }
 
   /** Draws a channel's roll: the keyboard across the top (a key lit while its note plays), the notes that fall from
    *  it, a line at each beat and bar, the playhead that moves down. A drum's roll is one lane: one hit on a step.
    *  Why: the piano roll of each channel. */
-  private drawRoll(cv: HTMLCanvasElement): void {
-    const s = this.song, t = +cv.dataset.arpRoll!, tr = s?.tracks[t];
-    if (!s || !tr) return;
-    const g = cv.getContext('2d')!;
-    const ink = getComputedStyle(cv).color || '#ddd';
-    const W = cv.width, H = cv.height, drum = isDrum(tr.wave);
-    const muted = tr.level_db === null;
-    const hue = HUES[t];
-    const pos = this.pos();
-    const now = pos === null ? -1 : Math.floor(pos);
+  private drawRoll(canvas: HTMLCanvasElement): void {
+    const song = this.song, trackIndex = +canvas.dataset.arpRoll!, track = song?.tracks[trackIndex];
+    if (!song || !track) return;
+    const context = canvas.getContext('2d')!;
+    const ink = getComputedStyle(canvas).color || '#ddd';
+    const width = canvas.width, height = canvas.height, drum = isDrum(track.wave);
+    const muted = track.level_db === null;
+    const hue = HUES[trackIndex];
+    const playhead = this.pos();
+    const now = playhead === null ? -1 : Math.floor(playhead);
     const sounding = new Set<number>();
-    for (const [st, len, p] of tr.notes) if (now >= 0 && (now - st + STEPS) % STEPS < (drum ? 1 : len)) sounding.add(drum ? 0 : p);
-    g.clearRect(0, 0, W, H);
+    for (const [start, noteLength, pitch] of track.notes) if (now >= 0 && (now - start + STEPS) % STEPS < (drum ? 1 : noteLength)) sounding.add(drum ? 0 : pitch);
+    context.clearRect(0, 0, width, height);
     // The columns: the column of a black key is darker.
     if (!drum) {
-      for (let p = 0; p < PITCHES; p++) {
-        const black = NAMES[(s.base_midi + p) % 12].includes('#');
-        g.globalAlpha = black ? 0.16 : 0.05;
-        g.fillStyle = ink;
-        g.fillRect(p * COL_W, KEYS_H, COL_W, H - KEYS_H);
-        if (NAMES[(s.base_midi + p) % 12] === 'C') { g.globalAlpha = 0.3; g.fillRect(p * COL_W, KEYS_H, 0.6, H - KEYS_H); }
+      for (let pitch = 0; pitch < PITCHES; pitch++) {
+        const black = NAMES[(song.base_midi + pitch) % 12].includes('#');
+        context.globalAlpha = black ? 0.16 : 0.05;
+        context.fillStyle = ink;
+        context.fillRect(pitch * COLUMN_WIDTH, KEYBOARD_HEIGHT, COLUMN_WIDTH, height - KEYBOARD_HEIGHT);
+        if (NAMES[(song.base_midi + pitch) % 12] === 'C') { context.globalAlpha = 0.3; context.fillRect(pitch * COLUMN_WIDTH, KEYBOARD_HEIGHT, 0.6, height - KEYBOARD_HEIGHT); }
       }
     } else {
-      g.globalAlpha = 0.08;
-      g.fillStyle = ink;
-      g.fillRect(0, KEYS_H, W, H - KEYS_H);
+      context.globalAlpha = 0.08;
+      context.fillStyle = ink;
+      context.fillRect(0, KEYBOARD_HEIGHT, width, height - KEYBOARD_HEIGHT);
     }
     // The beat and bar lines across.
-    for (let st = 0; st <= STEPS; st++) {
-      g.globalAlpha = st % 16 === 0 ? 0.6 : st % 4 === 0 ? 0.25 : 0.07;
-      g.fillStyle = ink;
-      g.fillRect(0, KEYS_H + st * ROW_H, W, st % 16 === 0 ? 1.5 : 0.6);
+    for (let step = 0; step <= STEPS; step++) {
+      context.globalAlpha = step % 16 === 0 ? 0.6 : step % 4 === 0 ? 0.25 : 0.07;
+      context.fillStyle = ink;
+      context.fillRect(0, KEYBOARD_HEIGHT + step * ROW_HEIGHT, width, step % 16 === 0 ? 1.5 : 0.6);
     }
     // The notes.
-    g.fillStyle = `hsl(${hue} 85% 58%)`;
-    for (const [st, len, p, vel] of tr.notes) {
-      g.globalAlpha = (muted ? 0.4 : 1) * (drum ? 0.45 + 0.55 * (vel ?? 0.8) : 1);
-      const x = drum ? 3 : p * COL_W + 0.5, w = drum ? W - 6 : COL_W - 1;
-      const first = drum ? 1 : Math.min(len, STEPS - st);
-      g.fillRect(x, KEYS_H + st * ROW_H + 0.5, w, first * ROW_H - 1);
+    context.fillStyle = `hsl(${hue} 85% 58%)`;
+    for (const [start, noteLength, pitch, velocity] of track.notes) {
+      context.globalAlpha = (muted ? 0.4 : 1) * (drum ? 0.45 + 0.55 * (velocity ?? 0.8) : 1);
+      const horizontalPosition = drum ? 3 : pitch * COLUMN_WIDTH + 0.5, noteWidth = drum ? width - 6 : COLUMN_WIDTH - 1;
+      const first = drum ? 1 : Math.min(noteLength, STEPS - start);
+      context.fillRect(horizontalPosition, KEYBOARD_HEIGHT + start * ROW_HEIGHT + 0.5, noteWidth, first * ROW_HEIGHT - 1);
       // A note after the 4th bar continues at the top.
-      if (!drum && len > first) g.fillRect(x, KEYS_H + 0.5, w, (len - first) * ROW_H - 1);
+      if (!drum && noteLength > first) context.fillRect(horizontalPosition, KEYBOARD_HEIGHT + 0.5, noteWidth, (noteLength - first) * ROW_HEIGHT - 1);
     }
-    g.globalAlpha = 1;
+    context.globalAlpha = 1;
     // The keyboard on top: white keys, the black keys shorter; a key lights while its note plays.
     if (drum) {
-      g.fillStyle = sounding.size ? `hsl(${hue} 90% 62%)` : `hsl(${hue} 60% 30%)`;
-      g.fillRect(1, 1, W - 2, KEYS_H - 3);
+      context.fillStyle = sounding.size ? `hsl(${hue} 90% 62%)` : `hsl(${hue} 60% 30%)`;
+      context.fillRect(1, 1, width - 2, KEYBOARD_HEIGHT - 3);
     } else {
-      g.fillStyle = '#0b0c0e';
-      g.fillRect(0, 0, W, KEYS_H);
-      for (let p = 0; p < PITCHES; p++) {
-        const black = NAMES[(s.base_midi + p) % 12].includes('#');
+      context.fillStyle = '#0b0c0e';
+      context.fillRect(0, 0, width, KEYBOARD_HEIGHT);
+      for (let pitch = 0; pitch < PITCHES; pitch++) {
+        const black = NAMES[(song.base_midi + pitch) % 12].includes('#');
         if (black) continue;
-        g.fillStyle = sounding.has(p) ? `hsl(${hue} 90% 62%)` : '#eeeae0';
-        g.fillRect(p * COL_W - (p > 0 && NAMES[(s.base_midi + p - 1) % 12].includes('#') ? COL_W / 2 : 0) + 0.5, 0,
-          COL_W * (1 + (p > 0 && NAMES[(s.base_midi + p - 1) % 12].includes('#') ? 0.5 : 0) + (p < PITCHES - 1 && NAMES[(s.base_midi + p + 1) % 12].includes('#') ? 0.5 : 0)) - 1, KEYS_H - 2);
+        context.fillStyle = sounding.has(pitch) ? `hsl(${hue} 90% 62%)` : '#eeeae0';
+        context.fillRect(pitch * COLUMN_WIDTH - (pitch > 0 && NAMES[(song.base_midi + pitch - 1) % 12].includes('#') ? COLUMN_WIDTH / 2 : 0) + 0.5, 0,
+          COLUMN_WIDTH * (1 + (pitch > 0 && NAMES[(song.base_midi + pitch - 1) % 12].includes('#') ? 0.5 : 0) + (pitch < PITCHES - 1 && NAMES[(song.base_midi + pitch + 1) % 12].includes('#') ? 0.5 : 0)) - 1, KEYBOARD_HEIGHT - 2);
       }
-      for (let p = 0; p < PITCHES; p++) {
-        if (!NAMES[(s.base_midi + p) % 12].includes('#')) continue;
-        g.fillStyle = sounding.has(p) ? `hsl(${hue} 90% 55%)` : '#16171a';
-        g.fillRect(p * COL_W, 0, COL_W, KEYS_H * 0.6);
+      for (let pitch = 0; pitch < PITCHES; pitch++) {
+        if (!NAMES[(song.base_midi + pitch) % 12].includes('#')) continue;
+        context.fillStyle = sounding.has(pitch) ? `hsl(${hue} 90% 55%)` : '#16171a';
+        context.fillRect(pitch * COLUMN_WIDTH, 0, COLUMN_WIDTH, KEYBOARD_HEIGHT * 0.6);
       }
     }
     // The playhead (it glows while the song plays).
-    if (pos !== null) {
-      g.fillStyle = '#22c55e';
-      g.shadowColor = 'rgba(34, 197, 94, 0.8)';
-      g.shadowBlur = 6;
-      g.fillRect(0, KEYS_H + pos * ROW_H, W, 2);
-      g.shadowBlur = 0;
+    if (playhead !== null) {
+      context.fillStyle = '#22c55e';
+      context.shadowColor = 'rgba(34, 197, 94, 0.8)';
+      context.shadowBlur = 6;
+      context.fillRect(0, KEYBOARD_HEIGHT + playhead * ROW_HEIGHT, width, 2);
+      context.shadowBlur = 0;
     }
   }
 }
