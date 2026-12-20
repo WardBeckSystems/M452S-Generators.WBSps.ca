@@ -12,7 +12,7 @@
 import type { GeneratorEngine } from '../host';
 import { hooks } from '../host';
 import { whenRunning } from './when-running';
-import { SpitterSynth } from './spitter-synth';
+import { SpitterSynthesizer } from './spitter-synth';
 import { DEFAULT_BITBUDDY_CONFIG, type BitBuddyConfig } from './generator-configs';
 import { updateGeneratorEngineStatus } from './generator-status';
 
@@ -42,9 +42,9 @@ export function startBitBuddyGenerator(engine: GeneratorEngine, bitBuddySettings
   engine.sourceType = 'test';
   engine.testType = `bitbuddy_${bitBuddySettings.pattern}`;
 
-  // SpitterSynth makes all of it (source, channel B, the line fault) sample by sample. The Tap runs the same code in
+  // SpitterSynthesizer makes all of it (source, channel B, the line fault) sample by sample. The Tap runs the same code in
   // Rust.
-  const synthesizer = new SpitterSynth({
+  const synthesizer = new SpitterSynthesizer({
     pattern: bitBuddySettings.pattern, level: bitBuddySettings.level, tone: bitBuddySettings.tone, cycle: bitBuddySettings.cycle, invert: bitBuddySettings.invert,
     bOff: bitBuddySettings.bOff, muted: bitBuddySettings.ext, fault: bitBuddySettings.fault ?? 'clean', file: spitterFile,
   }, audioContext.sampleRate);
