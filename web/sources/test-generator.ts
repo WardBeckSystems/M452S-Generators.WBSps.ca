@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The built-in Test Generator source for tests and calibration ('sine1k', 'sine400', 'pink', 'sweep', 'sweeplin': linear, XTM.WBSps.ca#145).
+ * The built-in Test Generator source for tests and calibration ('sine1k', 'sine400', 'pink', 'sweep', 'sweeplin': linear, XTM (Ward-Beck XTM console) issue XTM.WBSps.ca#145).
  *
  * Why a separate file: the Test Generator is one source of the host's engine, apart from the POD-33 and the Bit
  * Spitter. Used by: index.ts (`testGen`), the XTM's audio engine.
@@ -28,18 +28,18 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
   engine.sourceType = 'test';
   engine.testType = type;
 
-  const ctx = engine.ctx;
-  if (!ctx) return;
-  engine.testGain = ctx.createGain();
-  const gainVal = isCalTone(type) ? Math.pow(10, engine.toneCalDb / 20) : (type === 'pink' ? 0.35 : 0.5);
-  engine.testGain.gain.value = gainVal;
+  const audioContext = engine.ctx;
+  if (!audioContext) return;
+  engine.testGain = audioContext.createGain();
+  const gainValue = isCalTone(type) ? Math.pow(10, engine.toneCalDb / 20) : (type === 'pink' ? 0.35 : 0.5);
+  engine.testGain.gain.value = gainValue;
 
   if (isCalTone(type)) {
-    engine.testOsc = startSineTone(ctx, engine.testGain, type === 'sine1k' ? 1000 : 400);
+    engine.testOsc = startSineTone(audioContext, engine.testGain, type === 'sine1k' ? 1000 : 400);
   } else if (type === 'pink') {
-    engine.testOsc = startPinkNoise(ctx, engine.testGain);
+    engine.testOsc = startPinkNoise(audioContext, engine.testGain);
   } else if (type === 'sweep' || type === 'sweeplin') {
-    engine.testOsc = startSweep(engine, ctx, engine.testGain, type === 'sweeplin');
+    engine.testOsc = startSweep(engine, audioContext, engine.testGain, type === 'sweeplin');
   }
 
   engine.setupAudioGraph(engine.testGain, true);
@@ -47,19 +47,19 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
 }
 
 /**
- * Sets the calibration level of the test tone (−24, −20, −18, −14, −12, −6, 0 dBFS), with a 50 ms ramp.
+ * Sets the calibration level of the test tone (−24, −20, −18, −14, −12, −6, 0 dBFS), with a 50 millisecond ramp.
  *
  * Why: the host's tone calibration setting changes the level of a tone that plays.
  */
-export function setToneCalibration(engine: GeneratorEngine, calDb: number): void {
-  engine.toneCalDb = calDb;
+export function setToneCalibration(engine: GeneratorEngine, calibrationDecibels: number): void {
+  engine.toneCalDb = calibrationDecibels;
   if (engine.testGain && engine.ctx && isCalTone(engine.testType)) {
-    const lin = Math.pow(10, calDb / 20);
+    const linearGain = Math.pow(10, calibrationDecibels / 20);
     try {
       engine.testGain.gain.cancelScheduledValues(engine.ctx.currentTime);
-      engine.testGain.gain.linearRampToValueAtTime(lin, engine.ctx.currentTime + 0.05);
+      engine.testGain.gain.linearRampToValueAtTime(linearGain, engine.ctx.currentTime + 0.05);
     } catch (_) {
-      engine.testGain.gain.value = lin;
+      engine.testGain.gain.value = linearGain;
     }
   }
 }

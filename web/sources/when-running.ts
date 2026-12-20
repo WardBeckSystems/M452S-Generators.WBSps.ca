@@ -15,20 +15,20 @@ import type { GeneratorEngine } from '../host';
  * last request for each `key` wins.
  */
 export function whenRunning(engine: GeneratorEngine, key: string, start: () => void): boolean {
-  const ctx = engine.ctx;
-  if (!ctx || ctx.state === 'running') return false;
-  const pend = ((engine as any)._pendingGen ??= {}) as Record<string, () => void>;
-  const first = !Object.keys(pend).length;
-  pend[key] = start;
+  const audioContext = engine.ctx;
+  if (!audioContext || audioContext.state === 'running') return false;
+  const pending = ((engine as any)._pendingGen ??= {}) as Record<string, () => void>;
+  const first = !Object.keys(pending).length;
+  pending[key] = start;
   if (first) {
     const go = () => {
-      if (ctx.state !== 'running') return;
-      ctx.removeEventListener('statechange', go);
-      const todo = Object.values(pend);
-      for (const k of Object.keys(pend)) delete pend[k];
-      for (const f of todo) f();
+      if (audioContext.state !== 'running') return;
+      audioContext.removeEventListener('statechange', go);
+      const todo = Object.values(pending);
+      for (const pendingKey of Object.keys(pending)) delete pending[pendingKey];
+      for (const pendingStart of todo) pendingStart();
     };
-    ctx.addEventListener('statechange', go);
+    audioContext.addEventListener('statechange', go);
   }
   return true;
 }

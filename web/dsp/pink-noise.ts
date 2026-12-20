@@ -7,33 +7,33 @@
  */
 
 /** Makes a 4-second stereo buffer of Paul Kellet pink noise. Why: `startPinkNoise` loops it. */
-export function createPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  const bufferSize = ctx.sampleRate * 4;
-  const buffer = ctx.createBuffer(2, bufferSize, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const data = buffer.getChannelData(ch);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < bufferSize; i++) {
+export function createPinkNoiseBuffer(audioContext: AudioContext): AudioBuffer {
+  const bufferSize = audioContext.sampleRate * 4;
+  const buffer = audioContext.createBuffer(2, bufferSize, audioContext.sampleRate);
+  for (let channelIndex = 0; channelIndex < 2; channelIndex++) {
+    const data = buffer.getChannelData(channelIndex);
+    let poleState0 = 0, poleState1 = 0, poleState2 = 0, poleState3 = 0, poleState4 = 0, poleState5 = 0, poleState6 = 0;
+    for (let sampleIndex = 0; sampleIndex < bufferSize; sampleIndex++) {
       const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-      b6 = white * 0.115926;
+      poleState0 = 0.99886 * poleState0 + white * 0.0555179;
+      poleState1 = 0.99332 * poleState1 + white * 0.0750759;
+      poleState2 = 0.96900 * poleState2 + white * 0.1538520;
+      poleState3 = 0.86650 * poleState3 + white * 0.3104856;
+      poleState4 = 0.55000 * poleState4 + white * 0.5329522;
+      poleState5 = -0.7616 * poleState5 - white * 0.0168980;
+      data[sampleIndex] = (poleState0 + poleState1 + poleState2 + poleState3 + poleState4 + poleState5 + poleState6 + white * 0.5362) * 0.11;
+      poleState6 = white * 0.115926;
     }
   }
   return buffer;
 }
 
-/** Starts looped pink noise into `dest` and gives the node. Why: the Test Generator's 'pink'. */
-export function startPinkNoise(ctx: AudioContext, dest: AudioNode): AudioBufferSourceNode {
-  const noiseNode = ctx.createBufferSource();
-  noiseNode.buffer = createPinkNoiseBuffer(ctx);
+/** Starts looped pink noise into `destination` and gives the node. Why: the Test Generator's 'pink'. */
+export function startPinkNoise(audioContext: AudioContext, destination: AudioNode): AudioBufferSourceNode {
+  const noiseNode = audioContext.createBufferSource();
+  noiseNode.buffer = createPinkNoiseBuffer(audioContext);
   noiseNode.loop = true;
-  noiseNode.connect(dest);
+  noiseNode.connect(destination);
   noiseNode.start();
   return noiseNode;
 }

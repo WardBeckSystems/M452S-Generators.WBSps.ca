@@ -27,17 +27,17 @@ export function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
     });
   } else if (hasPod33) {
     engine.sourceType = 'test';
-    const cfg = (engine as any).pod33Node?.config || DEFAULT_POD33_CONFIG;
+    const pod33Settings = (engine as any).pod33Node?.config || DEFAULT_POD33_CONFIG;
     engine.onStatusChange?.({
       type: 'test',
-      label: `POD-33 Tone (${cfg.freq}Hz @ ${cfg.levelDb}dBFS ${cfg.channelMode.toUpperCase()})`
+      label: `POD-33 Tone (${pod33Settings.freq}Hz @ ${pod33Settings.levelDb}dBFS ${pod33Settings.channelMode.toUpperCase()})`
     });
   } else if (hasBitBuddy) {
     engine.sourceType = 'test';
-    const cfg = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
+    const bitBuddySettings = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
     engine.onStatusChange?.({
       type: 'test',
-      label: `M452S Bit Spitter (${cfg.pattern.toUpperCase()} · ${cfg.proMode ? 'PRO' : 'CONS'})`
+      label: `M452S Bit Spitter (${bitBuddySettings.pattern.toUpperCase()} · ${bitBuddySettings.proMode ? 'PRO' : 'CONS'})`
     });
   }
 }

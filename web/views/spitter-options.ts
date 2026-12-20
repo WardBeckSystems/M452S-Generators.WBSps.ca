@@ -2,7 +2,7 @@
 /**
  * The SOURCE and LINE FAULT lists of the Bit Spitters: the keys of each ring, with the two rows of its screen.
  *
- * Why a separate file: the XTM EXTRAS (bit-set-panel.ts) and the SET's pair modules (bit-spitter-set-panel.ts) show the
+ * Why a separate file: the XTM (Ward-Beck XTM console) EXTRAS (bit-set-panel.ts) and the SET's pair modules (bit-spitter-set-panel.ts) show the
  * same rings. One list keeps them the same.
  *
  * Used by: views/bit-set-panel.ts, views/bit-spitter-set-panel.ts (re-exports them).
