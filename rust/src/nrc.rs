@@ -10,13 +10,17 @@
 //! - In the minute before the mark, a pip at seconds 40 … 49 (20 … 11 seconds to go), PIP_SECONDS long.
 //! - Seconds 50 … 59: silence.
 //! - On the mark (second 0): the long tone, DASH_SECONDS long. Its start is the mark.
-//! - 1000 hertz at LEVEL, each pip and the tone with RAMP_SECONDS edges (no clicks).
+//! - The ten pips at PIP_HERTZ (785 hertz), the tone on the mark at DASH_HERTZ (A5, 880 hertz), both at LEVEL, each with
+//!   RAMP_SECONDS edges (no clicks). Why two pitches: the user, 2026-12-20: "there 10 tones before and 1 after are
+//!   different pitches 785hz for the 10 and then whatever frequency A5 is".
 //!
 //! Each sample is a function of its time of day only, so the Tap's MXL (Media eXchange Layer) flow (LTC.WBSps.ca nrc.rs) and the browser's
 //! speakers (Ward-Beck-Plugin-Core web-dsp, WebAssembly) make the same signal from the same code.
 
-/// The tone, hertz. Why: the pitch of the time signal.
-pub const TONE_HERTZ: f64 = 1000.0;
+/// The pitch of the ten pips before the mark, hertz.
+pub const PIP_HERTZ: f64 = 785.0;
+/// The pitch of the long tone on the mark, hertz: A5 (the A above concert A).
+pub const DASH_HERTZ: f64 = 880.0;
 /// The level of the tone, linear (−12 dBFS). Why: loud enough to hear, room under full scale.
 pub const LEVEL: f64 = 0.25;
 /// The length of each pip, seconds.
@@ -79,8 +83,10 @@ pub fn envelope(time_of_day: f64, every_minute: bool) -> f64 {
 pub fn sample(time_of_day: f64, every_minute: bool) -> f64 {
     let loudness = envelope(time_of_day, every_minute);
     if loudness == 0.0 { return 0.0; }
-    // The phase of the day's tone: the same at the same instant, whatever block it falls in.
-    loudness * LEVEL * (std::f64::consts::TAU * TONE_HERTZ * time_of_day.rem_euclid(1.0)).sin()
+    let hertz = if part(time_of_day, every_minute) == Part::Dash { DASH_HERTZ } else { PIP_HERTZ };
+    // The phase from the start of the second: the same at the same instant, whatever block it falls in (each pip and the
+    // tone start on a whole second, so each starts at phase zero).
+    loudness * LEVEL * (std::f64::consts::TAU * hertz * time_of_day.rem_euclid(1.0)).sin()
 }
 
 /// Fills `out` from `start_time` seconds of the day, `rate` samples a second. Why: the Tap's writer and the browser's worklet.
@@ -142,5 +148,20 @@ mod tests {
         // No step bigger than one sample of a full-level 1 kilohertz sine.
         let step = out.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0f32, f32::max);
         assert!(step < 0.04, "a click: {step}");
+    }
+
+    #[test]
+    fn the_pips_at_785_hertz_and_the_tone_on_the_mark_at_a5() {
+        let rate = 48_000u32;
+        // Rising zero crossings in a quarter second, times four: the pitch to within four hertz.
+        let pitch = |start_time: f64| {
+            let mut out = vec![0f32; rate as usize / 4];
+            fill(start_time, rate, false, &mut out);
+            out.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count() * 4
+        };
+        let hour_mark = 7.0 * 3600.0;
+        assert!(pitch(hour_mark - 20.0).abs_diff(785) <= 4, "pip: {}", pitch(hour_mark - 20.0));
+        assert!(pitch(hour_mark - 11.0).abs_diff(785) <= 4, "last pip: {}", pitch(hour_mark - 11.0));
+        assert!(pitch(hour_mark).abs_diff(880) <= 4, "tone on the mark: {}", pitch(hour_mark));
     }
 }
