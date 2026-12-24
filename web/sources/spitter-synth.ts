@@ -26,7 +26,7 @@ export interface SpitterParameters {
   muted: boolean;       // `EXT` (external) with no reference: the clock stopped.
   fault: SpitterFault;
   /** The looped file, 48 kHz (any rate: `rate`). */
-  file?: { l: Float32Array; r: Float32Array; rate: number } | null;
+  file?: { left: Float32Array; right: Float32Array; rate: number } | null;
   /** The linear sweep's `START`, `STOP` (hertz) and `TIME` (seconds), `sweeplin` only (XTM.WBSps.ca#145); unset: 20 hertz → 20 kHz in SWEEP_SECONDS. */
   lin?: LinearSweep;
 }
@@ -51,38 +51,38 @@ export const SWEEP_SECONDS = 10;
  * Why: the browser's Bit Spitter and the 8-channel bank play it. The state continues across blocks.
  */
 export class SpitterSynthesizer {
-  private t = 0;            // The samples since the start.
+  private samplesSinceStart = 0; // The samples since the start.
   private phase = 0;
   private lfsr = 0x7ace;
   private seed = 0x2545f491;
   private pink = [0, 0, 0, 0, 0, 0, 0];
   private brown = 0;
-  private filePos = 0;
+  private filePosition = 0;
   // The faults.
-  private lpL = 0; private lpR = 0;
+  private smoothedLeft = 0; private smoothedRight = 0;
   private eventIn = 0;      // The samples until the next fault event.
   private eventLeft = 0;    // The samples left in the current event.
-  private lastL = 0; private lastR = 0;
-  private dl = new Float32Array(256); private dr = new Float32Array(256); private dw = 0;
+  private lastLeft = 0; private lastRight = 0;
+  private delayLineLeft = new Float32Array(256); private delayLineRight = new Float32Array(256); private delayWritePosition = 0;
 
-  /** Makes a synthesizer with the settings `p` at the rate `sr`. Why: a pair starts again when its settings change. */
-  constructor(private p: SpitterParameters, private sr: number) {
-    this.eventIn = Math.round(sr * 0.5);
+  /** Makes a synthesizer with the settings `parameters` at the rate `sampleRate`. Why: a pair starts again when its settings change. */
+  constructor(private parameters: SpitterParameters, private sampleRate: number) {
+    this.eventIn = Math.round(sampleRate * 0.5);
   }
 
   /** Gives a random number in 0 … 1 (xorshift32). Why: the noises and the faults; the same generator as the Tap. */
-  private rnd(): number {
+  private random(): number {
     let state = this.seed;
     state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0;
     this.seed = state;
     return state / 4294967296;
   }
   /** Gives a random number in a … b. Why: the random gaps and lengths of fault events. */
-  private between(low: number, high: number): number { return low + (high - low) * this.rnd(); }
+  private between(low: number, high: number): number { return low + (high - low) * this.random(); }
 
   /** Gives the next frame of the source, before channel B: [A, B]. Why: `next` adds the rest. */
   private source(): [number, number] {
-    const parameters = this.p, sampleRate = this.sr;
+    const parameters = this.parameters, sampleRate = this.sampleRate;
     const amplitude = parameters.level === null ? 0 : Math.pow(10, parameters.level / 20);
     let sample = 0;
     switch (parameters.pattern) {
@@ -91,7 +91,7 @@ export class SpitterSynthesizer {
         this.phase = (this.phase + TWO_PI * parameters.tone / sampleRate) % TWO_PI;
         break;
       case 'sweep': case 'sweepdown': { // 20 hertz → 20 kHz, logarithmic, each SWEEP_SECONDS; sweepdown falls 20 kHz → 20 hertz.
-        const sweepTime = (this.t / sampleRate) % SWEEP_SECONDS;
+        const sweepTime = (this.samplesSinceStart / sampleRate) % SWEEP_SECONDS;
         const up = parameters.pattern === 'sweep' ? sweepTime / SWEEP_SECONDS : 1 - sweepTime / SWEEP_SECONDS;
         sample = amplitude * Math.sin(this.phase);
         this.phase = (this.phase + TWO_PI * 20 * Math.pow(1000, up) / sampleRate) % TWO_PI;
@@ -99,14 +99,14 @@ export class SpitterSynthesizer {
       }
       case 'sweeplin': { // START → STOP, linear (XTM.WBSps.ca#145, the M412 sweep mode).
         sample = amplitude * Math.sin(this.phase);
-        this.phase = (this.phase + TWO_PI * linearSweepHertz(parameters.lin ?? { startHz: 20, stopHz: 20000, timeS: SWEEP_SECONDS }, this.t / sampleRate) / sampleRate) % TWO_PI;
+        this.phase = (this.phase + TWO_PI * linearSweepHertz(parameters.lin ?? { startHz: 20, stopHz: 20000, timeS: SWEEP_SECONDS }, this.samplesSinceStart / sampleRate) / sampleRate) % TWO_PI;
         break;
       }
       case 'white':
-        sample = amplitude * (this.rnd() * 2 - 1);
+        sample = amplitude * (this.random() * 2 - 1);
         break;
       case 'pink': { // Paul Kellet's refined filter.
-        const white = this.rnd() * 2 - 1, poleStates = this.pink;
+        const white = this.random() * 2 - 1, poleStates = this.pink;
         poleStates[0] = 0.99886 * poleStates[0] + white * 0.0555179; poleStates[1] = 0.99332 * poleStates[1] + white * 0.0750759;
         poleStates[2] = 0.969 * poleStates[2] + white * 0.153852; poleStates[3] = 0.8665 * poleStates[3] + white * 0.3104856;
         poleStates[4] = 0.55 * poleStates[4] + white * 0.5329522; poleStates[5] = -0.7616 * poleStates[5] - white * 0.016898;
@@ -115,11 +115,11 @@ export class SpitterSynthesizer {
         break;
       }
       case 'brown':
-        this.brown = (this.brown + 0.02 * (this.rnd() * 2 - 1)) / 1.02;
+        this.brown = (this.brown + 0.02 * (this.random() * 2 - 1)) / 1.02;
         sample = amplitude * this.brown * 3.5;
         break;
       case 'walk1s': { // One bit each second, a 1 kHz square at the weight of that bit.
-        const bit = Math.floor(this.t / sampleRate) % 10;
+        const bit = Math.floor(this.samplesSinceStart / sampleRate) % 10;
         sample = Math.pow(2, -(bit + 1)) * (Math.sin(this.phase) >= 0 ? 1 : -1);
         this.phase = (this.phase + TWO_PI * 1000 / sampleRate) % TWO_PI;
         break;
@@ -136,10 +136,10 @@ export class SpitterSynthesizer {
         break;
       case 'file': {
         const file = parameters.file;
-        if (!file || !file.l.length) return [0, 0];
-        const frameIndex = Math.floor(this.filePos) % file.l.length;
-        this.filePos = (this.filePos + file.rate / sampleRate) % file.l.length;
-        return [amplitude * file.l[frameIndex], amplitude * file.r[frameIndex]];
+        if (!file || !file.left.length) return [0, 0];
+        const frameIndex = Math.floor(this.filePosition) % file.left.length;
+        this.filePosition = (this.filePosition + file.rate / sampleRate) % file.left.length;
+        return [amplitude * file.left[frameIndex], amplitude * file.right[frameIndex]];
       }
     }
     return [sample, sample];
@@ -147,70 +147,70 @@ export class SpitterSynthesizer {
 
   /** Gives the next stereo frame: the source, channel B, the mute and the line fault. Why: the callers take one frame at a time. */
   next(): [number, number] {
-    const parameters = this.p, sampleRate = this.sr;
+    const parameters = this.parameters, sampleRate = this.sampleRate;
     let [firstChannel, secondChannel] = this.source();
     if (parameters.bOff) secondChannel = 0;
     else {
       if (parameters.invert) secondChannel = -secondChannel;
-      if (parameters.cycle && Math.floor(this.t / (sampleRate * 0.52)) % 2 === 1) secondChannel = 0;
+      if (parameters.cycle && Math.floor(this.samplesSinceStart / (sampleRate * 0.52)) % 2 === 1) secondChannel = 0;
     }
     if (parameters.muted) { firstChannel = 0; secondChannel = 0; }
-    this.t++;
+    this.samplesSinceStart++;
     return this.fault(firstChannel, secondChannel);
   }
 
   /** Puts the selected line fault on a frame: what a receiver makes of the line. Why: LINE FAULT. */
   private fault(left: number, right: number): [number, number] {
-    const sampleRate = this.sr;
+    const sampleRate = this.sampleRate;
     // The event clock of the faults that come in bursts.
     let inEvent = false;
     if (this.eventLeft > 0) { this.eventLeft--; inEvent = true; }
     else if (--this.eventIn <= 0) {
-      const fault = this.p.fault;
+      const fault = this.parameters.fault;
       const [gap, eventLength] = fault === 'drop' ? [[0.5, 3], [0.02, 0.3]] : fault === 'badeq' ? [[0.7, 2.5], [0.01, 0.06]]
         : fault === 'biphase' ? [[0.2, 1.5], [0.003, 0.025]] : fault === 'slip' ? [[0.3, 1.2], [0, 0]] : [[1, 1], [0, 0]];
       this.eventIn = Math.round(sampleRate * this.between(gap[0], gap[1]));
       this.eventLeft = Math.max(1, Math.round(sampleRate * this.between(eventLength[0], eventLength[1])));
       inEvent = true;
     }
-    const bitError = () => (this.rnd() < 0.5 ? -1 : 1) * this.between(0.2, 0.9);
-    switch (this.p.fault) {
+    const bitError = () => (this.random() < 0.5 ? -1 : 1) * this.between(0.2, 0.9);
+    switch (this.parameters.fault) {
       case 'noise': // Hiss on the line and a bit error at times.
-        left += (this.rnd() * 2 - 1) * 0.003; right += (this.rnd() * 2 - 1) * 0.003;
-        if (this.rnd() < 0.0002) left = bitError();
-        if (this.rnd() < 0.0002) right = bitError();
+        left += (this.random() * 2 - 1) * 0.003; right += (this.random() * 2 - 1) * 0.003;
+        if (this.random() < 0.0002) left = bitError();
+        if (this.random() < 0.0002) right = bitError();
         break;
       case 'badeq': { // A long cable with no equaliser: no highs, and the eye closes at times.
         const smoothing = 1 - Math.exp(-TWO_PI * 2500 / sampleRate);
-        this.lpL += smoothing * (left - this.lpL); this.lpR += smoothing * (right - this.lpR);
-        left = this.lpL; right = this.lpR;
-        if (inEvent && this.rnd() < 0.08) { left = bitError(); right = bitError(); }
+        this.smoothedLeft += smoothing * (left - this.smoothedLeft); this.smoothedRight += smoothing * (right - this.smoothedRight);
+        left = this.smoothedLeft; right = this.smoothedRight;
+        if (inEvent && this.random() < 0.08) { left = bitError(); right = bitError(); }
         break;
       }
       case 'jitter': { // A clock that wanders: the samples come early and late.
-        this.dl[this.dw] = left; this.dr[this.dw] = right;
-        const timeSeconds = this.t / sampleRate;
+        this.delayLineLeft[this.delayWritePosition] = left; this.delayLineRight[this.delayWritePosition] = right;
+        const timeSeconds = this.samplesSinceStart / sampleRate;
         const delaySamples = 24 + 10 * Math.sin(TWO_PI * 5.3 * timeSeconds) + 6 * Math.sin(TWO_PI * 0.37 * timeSeconds);
-        const readPosition = (this.dw - delaySamples + 256) % 256, lowerIndex = Math.floor(readPosition), fraction = readPosition - lowerIndex, upperIndex = (lowerIndex + 1) % 256;
-        left = this.dl[lowerIndex] * (1 - fraction) + this.dl[upperIndex] * fraction;
-        right = this.dr[lowerIndex] * (1 - fraction) + this.dr[upperIndex] * fraction;
-        this.dw = (this.dw + 1) % 256;
+        const readPosition = (this.delayWritePosition - delaySamples + 256) % 256, lowerIndex = Math.floor(readPosition), fraction = readPosition - lowerIndex, upperIndex = (lowerIndex + 1) % 256;
+        left = this.delayLineLeft[lowerIndex] * (1 - fraction) + this.delayLineLeft[upperIndex] * fraction;
+        right = this.delayLineRight[lowerIndex] * (1 - fraction) + this.delayLineRight[upperIndex] * fraction;
+        this.delayWritePosition = (this.delayWritePosition + 1) % 256;
         break;
       }
       case 'drop': // The receiver loses lock and mutes.
         if (inEvent) { left = 0; right = 0; }
         break;
       case 'slip': // A frame repeated: the clocks are not locked.
-        if (inEvent) { left = this.lastL; right = this.lastR; }
+        if (inEvent) { left = this.lastLeft; right = this.lastRight; }
         break;
       case 'biphase': // Coding errors: bursts of crackle.
-        if (inEvent && this.rnd() < 0.4) { left = bitError(); right = bitError(); }
+        if (inEvent && this.random() < 0.4) { left = bitError(); right = bitError(); }
         break;
       case 'noclock':
         left = 0; right = 0;
         break;
     }
-    this.lastL = left; this.lastR = right;
+    this.lastLeft = left; this.lastRight = right;
     return [left, right];
   }
 }

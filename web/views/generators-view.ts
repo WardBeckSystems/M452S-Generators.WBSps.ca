@@ -66,7 +66,7 @@ export class GeneratorsView {
   private meters?: MeterRackFactory;
   private bitSet8 = new BitSpitterSetPanel();
   private batch = new BitSpitterBatchPanel();
-  private arp = new ArpeggioPanel();
+  private arpeggio = new ArpeggioPanel();
   /** The two Shepard diagonals beside the PHASE meter. Why: POD-33A and POD-33D are one panel. */
   private shepard = new ShepardPanel();
   private cbc: CbcReply = {};
@@ -79,13 +79,13 @@ export class GeneratorsView {
   private podRoot: HTMLElement;
 
   /**
-   * Makes the view. `cbcHost` null removes the CBC tools; `podHost` and `arpHost` are the host's tabs; `podMeter` draws
+   * Makes the view. `cbcHost` null removes the CBC tools; `podHost` and `arpeggioHost` are the host's tabs; `podMeter` draws
    * a reference tone's meter. Why: the host gives its tabs and meters.
    */
-  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null, private arpHost?: HTMLElement | null,
+  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null, private arpeggioHost?: HTMLElement | null,
     private podMeter?: (host: HTMLElement, referenceIndex: number) => () => void) {
     this.bitSet = new BitSetPanel(router);
-    this.arp.meters = meters;
+    this.arpeggio.meters = meters;
     this.meters = meters;
     this.cbcRoot = container;
     this.podRoot = container;
@@ -95,7 +95,7 @@ export class GeneratorsView {
 
   /** Gives the Tap API (Application Programming Interface) call of a generator control, for the card that a resting pointer opens (XTM src/app/api-hover.ts). Why: each control shows its API. */
   private apiOf(element: Element): ApiTarget | null {
-    return this.podApi(element) ?? this.cbcApi(element) ?? this.bitSet.apiOf(element) ?? this.bitSet8.apiOf(element) ?? this.batch.apiOf(element) ?? this.arp.apiOf(element);
+    return this.podApi(element) ?? this.cbcApi(element) ?? this.bitSet.apiOf(element) ?? this.bitSet8.apiOf(element) ?? this.batch.apiOf(element) ?? this.arpeggio.apiOf(element);
   }
 
   /** Gives the API call of a POD-33 reference tone key or knob (POST /api/test_tone, as the Web Router's toneBody builds it). Why: the API hover. */
@@ -104,7 +104,7 @@ export class GeneratorsView {
     if (!this.podRoot.contains(hovered)) return null;
     const referenceText = keyData.irMod?.match(/^POD(\d)$/)?.[1];
     if (referenceText === undefined) return null;
-    const router = this.router, referenceIndex = +referenceText, on = this.refOn(referenceIndex);
+    const router = this.router, referenceIndex = +referenceText, on = this.isReferenceOn(referenceIndex);
     const settings: Pod33Config = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const tone = (settings: Pod33Config, restart: boolean) => ({ freq: settings.freq, freq_r: settings.freqR ?? null, level_db: settings.levelDb, channel: settings.channelMode,
       beep_hz: settings.beep ?? 0, beep_left: !!settings.beepLeft, pps: settings.pps ?? 0, restart });
@@ -113,7 +113,7 @@ export class GeneratorsView {
     const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
     const key = keyData.irKey ?? '', knob = POD_KNOBS.find((candidate) => candidate.key === key);
     let control: string, value: string, range: string, patch: Partial<Pod33Config>;
-    if (knob) [control, value, range, patch] = [knob.label, knob.legends[knob.pos(settings)], `${knob.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
+    if (knob) [control, value, range, patch] = [knob.label, knob.legends[knob.positionOf(settings)], `${knob.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
     else if (key === 'lonly') [control, value, range, patch] = ['L ONLY', settings.beepLeft ? 'left beeps' : 'both', 'true | false', { beepLeft: !settings.beepLeft }];
     else return null;
     const body = { ref: referenceIndex, ...tone({ ...settings, ...patch }, true) };
@@ -227,9 +227,9 @@ export class GeneratorsView {
     // The arpeggio in its own tab, in the same rack style.
     const arpeggioPanel = this.container.querySelector('.rc-arp-panel');
     let arpeggioRoot: HTMLElement = this.container;
-    if (this.arpHost && arpeggioPanel) {
-      this.arpHost.replaceChildren(arpeggioPanel); // The bay is the whole tab.
-      arpeggioRoot = this.arpHost;
+    if (this.arpeggioHost && arpeggioPanel) {
+      this.arpeggioHost.replaceChildren(arpeggioPanel); // The bay is the whole tab.
+      arpeggioRoot = this.arpeggioHost;
     }
     this.shepard.bind(this.podRoot, this.meters as BarsFactory | undefined);
     this.attachEvents();
@@ -237,7 +237,7 @@ export class GeneratorsView {
     this.bitSet8.bind(this.container);
     this.batch.bind(this.container);
     this.spitterMeters();
-    this.arp.bind(arpeggioRoot);
+    this.arpeggio.bind(arpeggioRoot);
     if (this.cbcHost !== null) this.startCbcPolling();
     this.unsubscribe?.();
     this.unsubscribe = this.router.onChange(() => this.refresh());
@@ -277,7 +277,7 @@ export class GeneratorsView {
 
         </div>
         <div class="wbs-bay rc-spitters-bay">${this.bitSet.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.bitSet8.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.batch.html()}</div>
-${this.arp.html()}
+${this.arpeggio.html()}
         </div>
       </div>
     `;
@@ -412,7 +412,7 @@ ${this.arp.html()}
    *  each frame: XTM#70, a trace 2026-12-11). */
   private scopeSize = new WeakMap<HTMLCanvasElement, [number, number]>();
   /** The ResizeObserver of the scopes. Why: it keeps `scopeSize` without a layout read at each frame. */
-  private scopeRo = new ResizeObserver((entries) => entries.forEach((entry) => this.scopeSize.set(entry.target as HTMLCanvasElement, [entry.contentRect.width, entry.contentRect.height])));
+  private scopeResizeObserver = new ResizeObserver((entries) => entries.forEach((entry) => this.scopeSize.set(entry.target as HTMLCanvasElement, [entry.contentRect.width, entry.contentRect.height])));
   /**
    * Draws a reference tone's scope (user, 2026-12-08: "a small oscilloscope animated to represent the signal … this can
    * be a real scope"): the waveform that the Tap makes from the reference tone's settings, L and R, triggered on L. It
@@ -424,7 +424,7 @@ ${this.arp.html()}
   private drawScope(canvas: HTMLCanvasElement): void {
     const referenceIndex = +canvas.dataset.podScope!, router = this.router, settings = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const size = this.scopeSize.get(canvas);
-    if (!size) { this.scopeSize.set(canvas, [0, 0]); this.scopeRo.observe(canvas); return; }
+    if (!size) { this.scopeSize.set(canvas, [0, 0]); this.scopeResizeObserver.observe(canvas); return; }
     const pixelRatio = window.devicePixelRatio || 1, width = Math.round(size[0] * pixelRatio), height = Math.round(size[1] * pixelRatio);
     if (!width || !height) return;
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -433,7 +433,7 @@ ${this.arp.html()}
     context.strokeStyle = 'rgba(80, 220, 140, 0.16)'; context.lineWidth = 1;
     for (let line = 1; line < 8; line++) { const horizontalPosition = Math.round((width * line) / 8) + 0.5; context.beginPath(); context.moveTo(horizontalPosition, 0); context.lineTo(horizontalPosition, height); context.stroke(); }
     for (let line = 1; line < 4; line++) { const verticalPosition = Math.round((height * line) / 4) + 0.5; context.beginPath(); context.moveTo(0, verticalPosition); context.lineTo(width, verticalPosition); context.stroke(); }
-    const on = this.refOn(referenceIndex) && !!settings.freq && settings.levelDb > -100;
+    const on = this.isReferenceOn(referenceIndex) && !!settings.freq && settings.levelDb > -100;
     const now = Date.now() / 1000;
     const gap = settings.pps ? (now * settings.pps) % 1 >= Math.max(0.1, 0.01 * settings.pps) : !!settings.beep && (now * settings.beep) % 1 >= 0.5;
     const amplitude = on ? Math.min(1, 10 ** ((settings.levelDb + 12) / 20)) : 0;
@@ -454,7 +454,7 @@ ${this.arp.html()}
   }
 
   /** Is true when `REF n` plays. Why: the glow, the scope and the LEVEL knob's on / off. */
-  private refOn(referenceIndex: number): boolean {
+  private isReferenceOn(referenceIndex: number): boolean {
     const router = this.router;
     // Each reference tone is its own generator (user, 2026-12-09: "none of these should work in partnership with one another").
     if (router.pod33On) return !!router.pod33On[referenceIndex];
@@ -467,10 +467,10 @@ ${this.arp.html()}
    *
    * Why: each reference tone starts and stops by itself.
    */
-  private toggleRef(referenceIndex: number): void {
+  private toggleReference(referenceIndex: number): void {
     const router = this.router;
-    if (router.setPod33Ref) return router.setPod33Ref(referenceIndex, !this.refOn(referenceIndex));
-    if (this.refOn(referenceIndex)) return router.setPod33(false);
+    if (router.setPod33Ref) return router.setPod33Ref(referenceIndex, !this.isReferenceOn(referenceIndex));
+    if (this.isReferenceOn(referenceIndex)) return router.setPod33(false);
     if (router.playPod33Output) return router.playPod33Output(referenceIndex);
     router.setPod33(true); // An older host without play for each output: the POD-33 as one unit.
   }
@@ -490,14 +490,14 @@ ${this.arp.html()}
     if (!knob) return;
     const settings: Pod33Config = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const clampedPosition = Math.max(0, Math.min(knob.legends.length - 1, Math.round(position)));
-    if (clampedPosition === knob.pos(settings)) return;
+    if (clampedPosition === knob.positionOf(settings)) return;
     const patch = knob.set(clampedPosition, settings);
     if (router.setPod33Output) router.setPod33Output(referenceIndex, patch); else router.setPod33Config(patch);
     this.paintKnob(knobElement, knob, clampedPosition);
     // LEVEL is the on / off: OFF stops this reference tone, a level plays it.
     if (knob.key === 'lvl') {
-      if (!clampedPosition && this.refOn(referenceIndex)) { if (router.setPod33Ref) router.setPod33Ref(referenceIndex, false); else router.setPod33(false); }
-      else if (clampedPosition && !this.refOn(referenceIndex)) this.toggleRef(referenceIndex);
+      if (!clampedPosition && this.isReferenceOn(referenceIndex)) { if (router.setPod33Ref) router.setPod33Ref(referenceIndex, false); else router.setPod33(false); }
+      else if (clampedPosition && !this.isReferenceOn(referenceIndex)) this.toggleReference(referenceIndex);
     }
   }
 
@@ -546,10 +546,10 @@ ${this.arp.html()}
     root.querySelectorAll<HTMLElement>('[data-pod-row]').forEach((row) => {
       const referenceIndex = +row.dataset.podRow!;
       const settings: Pod33Config = { ...pod33Settings, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
-      row.classList.toggle('playing', this.refOn(referenceIndex));
+      row.classList.toggle('playing', this.isReferenceOn(referenceIndex));
       POD_KNOBS.forEach((knob) => {
         const knobElement = row.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${knob.key}"]`);
-        if (knobElement) this.paintKnob(knobElement, knob, knob.pos(settings));
+        if (knobElement) this.paintKnob(knobElement, knob, knob.positionOf(settings));
       });
       row.querySelector('[data-ir-key="lonly"].ir-push')?.classList.toggle('active', !!settings.beepLeft);
       row.querySelector('.ir-led')?.classList.toggle('lit', !!settings.beepLeft);
@@ -561,6 +561,6 @@ ${this.arp.html()}
     this.bitSet.paint(this.container);
     this.bitSet8.paint(this.container);
     this.batch.paint(this.container);
-    this.arp.paint();
+    this.arpeggio.paint();
   }
 }

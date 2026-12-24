@@ -96,10 +96,10 @@ export class ArpeggioPanel {
   private drawMeters?: () => void;
   private boundTo?: HTMLElement;
   private song: Song | null = null;
-  private tx = false;
+  private transmitting = false;
   private tap: boolean | null = null;
-  private sel = 0;
-  private len = 2;
+  private selectedTrack = 0;
+  private noteLength = 2;
   private stops: Array<() => void> = [];
   /** The playhead: the Tap's step at a time, then counted here. */
   private head = { step: 0, at: 0 };
@@ -166,7 +166,7 @@ export class ArpeggioPanel {
         const verticalPosition = ((clickEvent as MouseEvent).clientY - bounds.top) * (canvas.height / bounds.height) - KEYBOARD_HEIGHT;
         const step = Math.floor(verticalPosition / ROW_HEIGHT);
         if (verticalPosition < 0 || step < 0 || step >= STEPS) return;
-        this.sel = trackIndex;
+        this.selectedTrack = trackIndex;
         const track = this.song.tracks[trackIndex];
         if (!track) return;
         // A drum: the lane is the track; a hit has no pitch.
@@ -181,9 +181,9 @@ export class ArpeggioPanel {
         if (pitch < 0 || pitch >= PITCHES) return;
         // Draw it now; the Tap's answer corrects it.
         const noteIndex = track.notes.findIndex((note) => note[2] === pitch && (step - note[0] + STEPS) % STEPS < note[1]);
-        if (noteIndex >= 0) track.notes.splice(noteIndex, 1); else track.notes.push([step, this.len, pitch, 0.8]);
+        if (noteIndex >= 0) track.notes.splice(noteIndex, 1); else track.notes.push([step, this.noteLength, pitch, 0.8]);
         this.drawRoll(canvas);
-        void this.post({ toggle: { track: trackIndex, step, pitch, len: this.len } });
+        void this.post({ toggle: { track: trackIndex, step, pitch, len: this.noteLength } });
       }
     });
     // The eight meters in their own module (micro POD-22 pairs).
@@ -234,16 +234,16 @@ export class ArpeggioPanel {
   }
 
   /** Keeps the transmitter's state from a /api/aes67 reply. Why: the `TX` key. */
-  private takeTx(reply: any): void {
+  private takeTransmitter(reply: any): void {
     const transmitter = (reply?.transmitters ?? []).find((candidate: any) => candidate.flow_id === TRANSMITTER_ID);
-    if (transmitter) this.tx = !!transmitter.running;
+    if (transmitter) this.transmitting = !!transmitter.running;
   }
 
   /** Reads the song and the transmitter, then paints. Why: the poll. */
   private async refresh(): Promise<void> {
     const [song, transmitterReply] = await Promise.all([this.call('/api/arpeggio'), this.call(`/api/aes67?fields=${TRANSMITTER_PICK.fields}&flow=${TRANSMITTER_PICK.flow}`)]);
     this.take(song);
-    this.takeTx(transmitterReply);
+    this.takeTransmitter(transmitterReply);
     this.paint();
   }
 
@@ -271,9 +271,9 @@ export class ArpeggioPanel {
       button.setAttribute('aria-expanded', String(open));
       return;
     }
-    if (keyData.arpLen) { this.len = +keyData.arpLen; return this.paint(); }
+    if (keyData.arpLen) { this.noteLength = +keyData.arpLen; return this.paint(); }
     const trackModule = button.closest<HTMLElement>('[data-arp-trk]');
-    if (trackModule) this.sel = +trackModule.dataset.arpTrk!;
+    if (trackModule) this.selectedTrack = +trackModule.dataset.arpTrk!;
     if (!song) return;
     if (keyData.arpWave) return void this.post({ tracks: this.only({ wave: keyData.arpWave }) });
     if (keyData.arpLevel !== undefined) return void this.post({ tracks: this.only({ level_db: keyData.arpLevel === 'off' ? null : +keyData.arpLevel }) });
@@ -282,10 +282,10 @@ export class ArpeggioPanel {
     switch (keyData.arp) {
       case 'play': return void this.post({ active: !song.active }, '[data-arp="play"]');
       case 'tx': {
-        const on = !this.tx;
+        const on = !this.transmitting;
         // Silence on the network helps nobody: `TX` also plays the song.
         if (on && !song.active) void this.post({ active: true }, '[data-arp="play"]');
-        void this.call('/api/aes67', { flow_id: TRANSMITTER_ID, enabled: on, ...TRANSMITTER_PICK }, '[data-arp="tx"]').then((reply) => { this.takeTx(reply); this.paint(); });
+        void this.call('/api/aes67', { flow_id: TRANSMITTER_ID, enabled: on, ...TRANSMITTER_PICK }, '[data-arp="tx"]').then((reply) => { this.takeTransmitter(reply); this.paint(); });
         return;
       }
       case 'slower': return void this.post({ bpm: Math.max(40, song.bpm - 4) });
@@ -300,40 +300,40 @@ export class ArpeggioPanel {
     const hovered = element as HTMLElement;
     if ((hovered.tagName !== 'BUTTON' && !hovered.matches('canvas.rc-arp-roll')) || !this.boundTo?.contains(hovered) || !hovered.closest('.rc-arp-panel')) return null;
     const trackModule = hovered.closest<HTMLElement>('[data-arp-trk]');
-    if (trackModule) this.sel = +trackModule.dataset.arpTrk!;
-    const song = this.song, keyData = hovered.dataset, track = song?.tracks[this.sel];
+    if (trackModule) this.selectedTrack = +trackModule.dataset.arpTrk!;
+    const song = this.song, keyData = hovered.dataset, track = song?.tracks[this.selectedTrack];
     const module = 'M452M Arpeggio';
     const does = `An 8-channel song on its own flow (${TRANSMITTER_ID}) and AES67 transmitter (.22); the Audio Tap plays it`;
     const post = (control: string, value: string, range: string, body: Record<string, unknown>, read: string): ApiTarget =>
       ({ module, does, control, value, range, method: 'POST', path: '/api/arpeggio', body, read: `/api/arpeggio → ${read}` });
-    const channelName = `CH ${this.sel + 1}`;
+    const channelName = `CH ${this.selectedTrack + 1}`;
     const levelText = (level: number | null | undefined) => (level === null ? 'OFF' : level === undefined ? '—' : String(level));
     if (hovered.matches('canvas.rc-arp-roll')) {
       const drum = isDrum(track?.wave ?? '');
       return post(`ROLL (${channelName})`, `${track?.notes.length ?? 0} notes`, drum ? 'step 0 … 63: a hit on or off' : 'step 0 … 63 · pitch 0 … 47 (from base_midi) · len in sixteenths: a note on or off',
-        { toggle: drum ? { track: this.sel, step: 0 } : { track: this.sel, step: 0, pitch: 24, len: this.len } }, `tracks[${this.sel}].notes`);
+        { toggle: drum ? { track: this.selectedTrack, step: 0 } : { track: this.selectedTrack, step: 0, pitch: 24, len: this.noteLength } }, `tracks[${this.selectedTrack}].notes`);
     }
     if (keyData.arpLen) {
-      return { module, does, control: 'NOTE', value: NOTE_LENGTHS.find(([steps]) => steps === this.len)?.[1] ?? String(this.len), range: NOTE_LENGTHS.map(([, label]) => label).join(' | '),
+      return { module, does, control: 'NOTE', value: NOTE_LENGTHS.find(([steps]) => steps === this.noteLength)?.[1] ?? String(this.noteLength), range: NOTE_LENGTHS.map(([, label]) => label).join(' | '),
         method: 'LOCAL', path: 'the length a click on the roll writes: toggle.len in POST /api/arpeggio' };
     }
-    if (keyData.arpWave) return post(`${channelName} VOICE`, track?.wave ?? '—', [...TONES, ...DRUMS].map(([wave]) => wave).join(' | '), { tracks: this.only({ wave: keyData.arpWave }) }, `tracks[${this.sel}].wave`);
+    if (keyData.arpWave) return post(`${channelName} VOICE`, track?.wave ?? '—', [...TONES, ...DRUMS].map(([wave]) => wave).join(' | '), { tracks: this.only({ wave: keyData.arpWave }) }, `tracks[${this.selectedTrack}].wave`);
     if (keyData.arpLevel !== undefined) {
       return post(`${channelName} LEVEL`, `${levelText(track?.level_db)} dBFS`, LEVELS.map(([, label]) => label).join(' | ') + ' dBFS (OFF: null)',
-        { tracks: this.only({ level_db: keyData.arpLevel === 'off' ? null : +keyData.arpLevel }) }, `tracks[${this.sel}].level_db`);
+        { tracks: this.only({ level_db: keyData.arpLevel === 'off' ? null : +keyData.arpLevel }) }, `tracks[${this.selectedTrack}].level_db`);
     }
     if (keyData.arpTune) {
       const drumKeys = DRUM_KEYS[track?.wave ?? '']?.tune;
-      return post(`${channelName} TUNE`, `${track?.tune_hz ?? '—'} Hz`, drumKeys ? `${drumKeys[0][0]} … ${drumKeys[drumKeys.length - 1][0]} Hz` : 'drums only', { tracks: this.only({ tune_hz: +keyData.arpTune }) }, `tracks[${this.sel}].tune_hz`);
+      return post(`${channelName} TUNE`, `${track?.tune_hz ?? '—'} Hz`, drumKeys ? `${drumKeys[0][0]} … ${drumKeys[drumKeys.length - 1][0]} Hz` : 'drums only', { tracks: this.only({ tune_hz: +keyData.arpTune }) }, `tracks[${this.selectedTrack}].tune_hz`);
     }
     if (keyData.arpDecay) {
-      return post(`${channelName} DECAY`, `${track?.decay_ms ?? '—'} ms`, '10 … 2000 ms (to fall 60 dB)', { tracks: this.only({ decay_ms: +keyData.arpDecay }) }, `tracks[${this.sel}].decay_ms`);
+      return post(`${channelName} DECAY`, `${track?.decay_ms ?? '—'} ms`, '10 … 2000 ms (to fall 60 dB)', { tracks: this.only({ decay_ms: +keyData.arpDecay }) }, `tracks[${this.selectedTrack}].decay_ms`);
     }
     const bpm = song?.bpm ?? 120;
     switch (keyData.arp) {
       case 'play': return post('PLAY', song?.active ? 'playing' : 'stopped', 'true | false', { active: !song?.active }, 'active');
-      case 'tx': return { module, does, control: 'TX', value: this.tx ? 'on air' : 'off', range: 'true | false (TX on also plays the song)',
-        method: 'POST', path: '/api/aes67', body: { flow_id: TRANSMITTER_ID, enabled: !this.tx }, read: `/api/aes67 → transmitters[flow_id = ${TRANSMITTER_ID}].running` };
+      case 'tx': return { module, does, control: 'TX', value: this.transmitting ? 'on air' : 'off', range: 'true | false (TX on also plays the song)',
+        method: 'POST', path: '/api/aes67', body: { flow_id: TRANSMITTER_ID, enabled: !this.transmitting }, read: `/api/aes67 → transmitters[flow_id = ${TRANSMITTER_ID}].running` };
       case 'slower': return post('TEMPO −', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.max(40, bpm - 4) }, 'bpm');
       case 'faster': return post('TEMPO +', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.min(240, bpm + 4) }, 'bpm');
       case 'generate': return post('NEW', song ? `seed ${song.seed}` : '—', 'null: a new song; a number: that seed\'s song', { generate: null }, 'seed');
@@ -344,7 +344,7 @@ export class ArpeggioPanel {
 
   /** Gives a tracks list that changes only the selected track. Why: a POST changes one track. */
   private only(change: Partial<Track>): (Partial<Track> | null)[] {
-    return Array.from({ length: TRACKS }, (_, trackIndex) => (trackIndex === this.sel ? change : null));
+    return Array.from({ length: TRACKS }, (_, trackIndex) => (trackIndex === this.selectedTrack ? change : null));
   }
 
   /** Lights the keys and the strips of each module and ARP from the song. Why: each reply and click. */
@@ -366,11 +366,11 @@ export class ArpeggioPanel {
       if (label) button.title = `${label} ${on ? 'on' : 'off'}`;
     };
     set('[data-arp="play"]', song.active, 'PLAY');
-    set('[data-arp="tx"]', this.tx, 'TRANSMIT');
+    set('[data-arp="tx"]', this.transmitting, 'TRANSMIT');
     // TEST MODE (Tap #10): the refused keys keep their yellow alarm until the Tap refuses nothing.
     paintRefused(panel, (song as { refused?: string | null }).refused ?? null);
     panel.querySelector('#arpBpm')!.textContent = `${Math.round(song.bpm)} BPM`;
-    panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((button) => button.classList.toggle('active', +button.dataset.arpLen! === this.len));
+    panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((button) => button.classList.toggle('active', +button.dataset.arpLen! === this.noteLength));
     // Each channel module: its name, voice, level, a drum's TUNE and DECAY (a tone has none: the rows are removed).
     panel.querySelectorAll<HTMLElement>('.rc-arp-ch-mod').forEach((module) => {
       const trackIndex = +module.dataset.arpTrk!, track = song.tracks[trackIndex];
@@ -405,7 +405,7 @@ export class ArpeggioPanel {
   }
 
   /** Gives the playhead's step now (fractional), or null while stopped. Why: the rolls' playhead and lit keys. */
-  private pos(): number | null {
+  private playPosition(): number | null {
     const song = this.song;
     if (!song?.running) return null;
     const secondsPerStep = 60 / song.bpm / 4;
@@ -423,7 +423,7 @@ export class ArpeggioPanel {
     const width = canvas.width, height = canvas.height, drum = isDrum(track.wave);
     const muted = track.level_db === null;
     const hue = HUES[trackIndex];
-    const playhead = this.pos();
+    const playhead = this.playPosition();
     const now = playhead === null ? -1 : Math.floor(playhead);
     const sounding = new Set<number>();
     for (const [start, noteLength, pitch] of track.notes) if (now >= 0 && (now - start + STEPS) % STEPS < (drum ? 1 : noteLength)) sounding.add(drum ? 0 : pitch);

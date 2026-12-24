@@ -46,14 +46,14 @@ export class Spitter8Synthesizer {
   private pairs: SpitterSynthesizer[];
 
   /** Makes the bank; missing pairs play the default. Why: a bank from the saved pairs. */
-  constructor(pairs: readonly Spitter8Pair[], private sr: number) {
+  constructor(pairs: readonly Spitter8Pair[], private sampleRate: number) {
     this.pairs = Array.from({ length: SPITTER8_PAIRS }, (_, pairIndex) =>
-      new SpitterSynthesizer(spitter8PairParameters(pairs[pairIndex] ?? DEFAULT_SPITTER8_PAIR), sr));
+      new SpitterSynthesizer(spitter8PairParameters(pairs[pairIndex] ?? DEFAULT_SPITTER8_PAIR), sampleRate));
   }
 
   /** Sets new settings for pair `pairIndex` (0..3). That pair starts again; the other pairs continue. Why: one module changed. */
   setPair(pairIndex: number, pair: Spitter8Pair): void {
-    if (pairIndex >= 0 && pairIndex < SPITTER8_PAIRS) this.pairs[pairIndex] = new SpitterSynthesizer(spitter8PairParameters(pair), this.sr);
+    if (pairIndex >= 0 && pairIndex < SPITTER8_PAIRS) this.pairs[pairIndex] = new SpitterSynthesizer(spitter8PairParameters(pair), this.sampleRate);
   }
 
   /** Gives one 8-channel frame: [AES1 A, AES1 B, AES2 A, AES2 B, …]. Why: interleaved output. */

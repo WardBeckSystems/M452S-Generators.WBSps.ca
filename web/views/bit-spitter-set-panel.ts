@@ -40,7 +40,7 @@ type Quality = (typeof QUALITIES)[number][0];
 const pairsFor = (channelCount: number): number => Math.max(1, Math.ceil(channelCount / 2));
 /** Gives the flow id of the n-channel flow. Why: the meters and the transmitters find the flow by it. */
 const flowId = (channelCount: number): string => `wbs-flow-bit-spitter-${channelCount}`;
-/** What the panel asks of /api/aes67: the keys that takeTxs reads, of the SET's transmitters only. Why: the whole answer is about 330 kilobytes (XTM (Ward-Beck XTM console) issue 42). */
+/** What the panel asks of /api/aes67: the keys that takeTransmitters reads, of the SET's transmitters only. Why: the whole answer is about 330 kilobytes (XTM (Ward-Beck XTM console) issue 42). */
 const TRANSMITTER_PICK = { fields: 'running,quality,multicast_ip,impairments,error', flow: SPITTER_SIZES.map(flowId).join(',') };
 /** Gives the name of pair i of an n-channel flow (`AES 3/4`). Why: the module's foot and the API (Application Programming Interface) card. */
 const pairName = (channelCount: number, pairIndex: number): string => (channelCount === 1 ? 'AES 1 A' : `AES ${2 * pairIndex + 1}/${2 * pairIndex + 2}`);
@@ -96,9 +96,9 @@ const IMPAIRMENT_LABELS: [string, string][] = [['lost', 'lost'], ['late', 'late'
 /** The M452S SET and its pair modules: HTML, clicks, polls, paint and API card. Why: generators-view.ts puts them in the SPITTERS bay. */
 export class BitSpitterSetPanel {
   private boundTo?: HTMLElement;
-  private sel: Size = 8;
+  private selectedSize: Size = 8;
   private flows = new Map<number, Flow>(SPITTER_SIZES.map((channelCount) => [channelCount, { active: false, pairs: Array.from({ length: pairsFor(channelCount) }, () => ({ ...DEFAULT_SPITTER8_PAIR })) }]));
-  private txs = new Map<number, Transmitter>(SPITTER_SIZES.map((channelCount) => [channelCount, { running: false, quality: 'good' }]));
+  private transmitters = new Map<number, Transmitter>(SPITTER_SIZES.map((channelCount) => [channelCount, { running: false, quality: 'good' }]));
   /** null = not asked yet, false = the TAP did not answer. */
   private tap: boolean | null = null;
   /** The Tap's `refused` (TEST MODE off) from the last poll: undefined = not read yet. Why: paintRefused clears the key alarms when it is null. */
@@ -127,7 +127,7 @@ export class BitSpitterSetPanel {
 
   /** Gives the HTML of the selected flow's pair modules (built again when the tab changes). Why: each flow size has its own pairs. */
   private body(): string {
-    const channelCount = this.sel, groups = pairGroupsFor(channelCount);
+    const channelCount = this.selectedSize, groups = pairGroupsFor(channelCount);
     return Array.from({ length: pairsFor(channelCount) }, (_, pairIndex) => {
       const groupsOf = (key: keyof Spitter8Pair): QuadGroup[] => groups.filter((group) => group.key === key).map((group) => ({
         html: stepHtml(group.title, `${pairIndex}:${group.key}`, `${pairName(channelCount, pairIndex)} ${group.title}`, !group.two),
@@ -153,23 +153,23 @@ export class BitSpitterSetPanel {
         (stepGroup, value) => (SET_RINGS[stepGroup.dataset.step!] ? { [stepGroup.dataset.step!]: value } : stepAttributes(stepGroup.dataset.step!, value)))) return;
       const button = (clickEvent.target as Element).closest('button');
       if (!button || !button.closest('.rc-bsset-panel')) return;
-      const keyData = button.dataset, channelCount = this.sel;
+      const keyData = button.dataset, channelCount = this.selectedSize;
       if (keyData.bssetSize) {
-        this.sel = +keyData.bssetSize as Size;
+        this.selectedSize = +keyData.bssetSize as Size;
         this.render(root);
         return;
       }
       if (keyData.bssetAct === 'active') return void this.postFlow(channelCount, { active: !this.flows.get(channelCount)!.active }, '[data-bsset-act="active"]');
       if (keyData.bssetAct === 'tx') {
-        const on = !this.txs.get(channelCount)!.running;
+        const on = !this.transmitters.get(channelCount)!.running;
         // A silent flow on the network helps nobody: `TX` also starts the flow.
         if (on && !this.flows.get(channelCount)!.active) void this.postFlow(channelCount, { active: true }, '[data-bsset-act="active"]');
-        return void this.postTx({ flow_id: flowId(channelCount), enabled: on }, '[data-bsset-act="tx"]');
+        return void this.postTransmitter({ flow_id: flowId(channelCount), enabled: on }, '[data-bsset-act="tx"]');
       }
       if (keyData.bssetQ) {
-        this.txs.get(channelCount)!.quality = keyData.bssetQ as Quality;
+        this.transmitters.get(channelCount)!.quality = keyData.bssetQ as Quality;
         this.paint(root);
-        return void this.postTx({ flow_id: flowId(channelCount), quality: keyData.bssetQ });
+        return void this.postTransmitter({ flow_id: flowId(channelCount), quality: keyData.bssetQ });
       }
       if (keyData.bssetPair === undefined || !keyData.bssetKey || keyData.bssetVal === undefined) return;
       const key = keyData.bssetKey as keyof Spitter8Pair, pairIndex = +keyData.bssetPair;
@@ -189,7 +189,7 @@ export class BitSpitterSetPanel {
   apiOf(element: Element): ApiTarget | null {
     const hovered = element as HTMLElement;
     if (hovered.tagName !== 'BUTTON' || !hovered.closest('.rc-bsset-panel')) return null;
-    const keyData = hovered.dataset, channelCount = this.sel, flowIdentifier = flowId(channelCount), flow = this.flows.get(channelCount)!, transmitter = this.txs.get(channelCount)!;
+    const keyData = hovered.dataset, channelCount = this.selectedSize, flowIdentifier = flowId(channelCount), flow = this.flows.get(channelCount)!, transmitter = this.transmitters.get(channelCount)!;
     const does = `The Bit Spitter's own ${channelCount}-channel flow (${flowIdentifier}) and its AES67 transmitter; the Audio Tap plays it`;
     const module = `${MODEL} Bit Spitter SET · ${channelCount} ch`;
     const transmitterRead = `/api/aes67 → transmitters[flow_id = ${flowIdentifier}]`;
@@ -227,7 +227,7 @@ export class BitSpitterSetPanel {
     if (body) body.innerHTML = this.body();
     // The SET module meters the whole flow: one bar for each channel.
     const meter = root.querySelector('.rc-bsset-panel .bs-set-meter');
-    if (meter) meter.innerHTML = spitterMeter(flowId(this.sel), Array.from({ length: this.sel }, (_, channelIndex) => channelIndex));
+    if (meter) meter.innerHTML = spitterMeter(flowId(this.selectedSize), Array.from({ length: this.selectedSize }, (_, channelIndex) => channelIndex));
     this.paint(root);
   }
 
@@ -261,10 +261,10 @@ export class BitSpitterSetPanel {
   }
 
   /** Keeps the SET transmitters' state from a /api/aes67 reply. Why: the poll and each POST. */
-  private takeTxs(reply: any): void {
+  private takeTransmitters(reply: any): void {
     for (const transmitterReply of Array.isArray(reply?.transmitters) ? reply.transmitters : []) {
       const size = SPITTER_SIZES.find((size) => flowId(size) === transmitterReply.flow_id);
-      if (size) this.txs.set(size, { running: !!transmitterReply.running, quality: transmitterReply.quality ?? 'good', multicast_ip: transmitterReply.multicast_ip, impairments: transmitterReply.impairments, error: transmitterReply.error });
+      if (size) this.transmitters.set(size, { running: !!transmitterReply.running, quality: transmitterReply.quality ?? 'good', multicast_ip: transmitterReply.multicast_ip, impairments: transmitterReply.impairments, error: transmitterReply.error });
     }
   }
 
@@ -274,7 +274,7 @@ export class BitSpitterSetPanel {
     const list: any[] = Array.isArray(all?.spitters) ? all.spitters : [];
     for (const spitter of list) this.takeFlow(spitter);
     if (all) this.refused = list.find((spitter) => spitter && 'refused' in spitter)?.refused ?? null;
-    this.takeTxs(transmitterReply);
+    this.takeTransmitters(transmitterReply);
     if (this.boundTo) this.paint(this.boundTo);
   }
 
@@ -285,8 +285,8 @@ export class BitSpitterSetPanel {
   }
 
   /** Sends a change of a transmitter and keeps the reply (`key`: the selector of the key that sent it). Why: `TX` and NETWORK. */
-  private async postTx(body: unknown, key?: string): Promise<void> {
-    this.takeTxs(await this.call('/api/aes67', { ...(body as object), ...TRANSMITTER_PICK }, key));
+  private async postTransmitter(body: unknown, key?: string): Promise<void> {
+    this.takeTransmitters(await this.call('/api/aes67', { ...(body as object), ...TRANSMITTER_PICK }, key));
     if (this.boundTo) this.paint(this.boundTo);
   }
 
@@ -294,7 +294,7 @@ export class BitSpitterSetPanel {
   paint(root: HTMLElement): void {
     const panel = root.querySelector('.rc-bsset-panel');
     if (!panel) return;
-    const channelCount = this.sel, flow = this.flows.get(channelCount)!, transmitter = this.txs.get(channelCount)!, up = this.tap === true;
+    const channelCount = this.selectedSize, flow = this.flows.get(channelCount)!, transmitter = this.transmitters.get(channelCount)!, up = this.tap === true;
     // Each ring: the screen shows the state; BACK and NEXT point round the ring. The flow's are green while it is on the wire.
     panel.querySelectorAll<HTMLElement>('.dm-step[data-step]').forEach((stepGroup) => {
       const own = SET_RINGS[stepGroup.dataset.step!];

@@ -98,7 +98,7 @@ export class BitSetPanel {
       const frameCount = Math.min(decoded.length, LONGEST_FILE_SECONDS * 48000);
       const leftChannel = decoded.getChannelData(0).slice(0, frameCount);
       const rightChannel = (decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : decoded.getChannelData(0)).slice(0, frameCount);
-      setSpitterFile({ l: leftChannel, r: rightChannel, rate: 48000 });
+      setSpitterFile({ left: leftChannel, right: rightChannel, rate: 48000 });
       this.hasFile = true;
       const name = file.name + (decoded.length > frameCount ? ` (first ${LONGEST_FILE_SECONDS} s)` : '');
       this.loading = this.router.setBitBuddyFile

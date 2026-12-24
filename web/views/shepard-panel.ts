@@ -43,10 +43,10 @@ const nearest = (list: (number | null)[], target: number) =>
   list.reduce<number>((bestIndex, candidate, candidateIndex) => (candidate !== null && (list[bestIndex] === null || Math.abs(candidate - target) < Math.abs((list[bestIndex] as number) - target)) ? candidateIndex : bestIndex), 0);
 
 /** One knob: its legends, the position of a setting, and the change that a position sends. */
-const KNOBS: Record<string, { legends: string[]; pos(setting: ShepardSetting): number; set(position: number): Partial<ShepardSetting> }> = {
-  speed: { legends: SPEEDS.map(String), pos: (setting) => nearest(SPEEDS, setting.octave_s), set: (position) => ({ octave_s: SPEEDS[position] }) },
+const KNOBS: Record<string, { legends: string[]; positionOf(setting: ShepardSetting): number; set(position: number): Partial<ShepardSetting> }> = {
+  speed: { legends: SPEEDS.map(String), positionOf: (setting) => nearest(SPEEDS, setting.octave_s), set: (position) => ({ octave_s: SPEEDS[position] }) },
   lvl: {
-    legends: LEVELS.map((level) => (level === null ? 'OFF' : String(level))), pos: (setting) => (setting.active ? nearest(LEVELS, setting.level_db) : 0),
+    legends: LEVELS.map((level) => (level === null ? 'OFF' : String(level))), positionOf: (setting) => (setting.active ? nearest(LEVELS, setting.level_db) : 0),
     set: (position) => (LEVELS[position] === null ? { active: false } : { active: true, level_db: LEVELS[position] as number }),
   },
 };
@@ -141,7 +141,7 @@ export class ShepardPanel {
   private turn(knobElement: HTMLElement, position: number): void {
     const direction = knobElement.closest<HTMLElement>('.rc-shep')!.dataset.shep as Direction, knob = KNOBS[knobElement.dataset.irKey!], setting = this.state?.[direction];
     const clampedPosition = Math.max(0, Math.min(knob.legends.length - 1, Math.round(position)));
-    if (!setting || clampedPosition === knob.pos(setting)) return;
+    if (!setting || clampedPosition === knob.positionOf(setting)) return;
     const patch = knob.set(clampedPosition);
     Object.assign(setting, patch);
     this.touched = Date.now();
@@ -160,7 +160,7 @@ export class ShepardPanel {
       if (!module) continue;
       module.classList.toggle('playing', !!setting?.running || !!setting?.active);
       for (const [key, knob] of Object.entries(KNOBS)) {
-        const knobElement = module.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${key}"]`)!, position = setting ? knob.pos(setting) : 0;
+        const knobElement = module.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${key}"]`)!, position = setting ? knob.positionOf(setting) : 0;
         knobElement.querySelectorAll('.ir-rot').forEach((rotor) => rotor.setAttribute('transform', `rotate(${(-150 + (300 * position) / (knob.legends.length - 1)).toFixed(1)})`));
         knobElement.setAttribute('aria-valuenow', String(position));
         knobElement.setAttribute('aria-valuetext', knob.legends[position]);

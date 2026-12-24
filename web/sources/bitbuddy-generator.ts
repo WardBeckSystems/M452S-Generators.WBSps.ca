@@ -17,9 +17,9 @@ import { DEFAULT_BITBUDDY_CONFIG, type BitBuddyConfig } from './generator-config
 import { updateGeneratorEngineStatus } from './generator-status';
 
 /** The looped file that the Bit Spitter plays (pattern 'file'), decoded by the page. Why: the XTM `EXTRAS` `SOURCE` WAV (Waveform Audio File Format) / MP3. */
-let spitterFile: { l: Float32Array; r: Float32Array; rate: number } | null = null;
+let spitterFile: { left: Float32Array; right: Float32Array; rate: number } | null = null;
 /** Sets the looped file (null: none). Why: bit-set-panel.ts decodes a file and gives it here. */
-export function setSpitterFile(file: { l: Float32Array; r: Float32Array; rate: number } | null): void { spitterFile = file; }
+export function setSpitterFile(file: { left: Float32Array; right: Float32Array; rate: number } | null): void { spitterFile = file; }
 
 /**
  * Starts the ABB-1 Audio Bit Buddy / M452S Bit Spitter with `config`. It stops a Bit Spitter that plays, and leaves

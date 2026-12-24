@@ -19,8 +19,8 @@ import type { Panel, PanelKnob } from '../../../src/modules/insert-rack';
 /** The settings of one reference tone. Why: a short name for the knob functions. */
 export type PodSettings = Pod33Config;
 /** One rotary switch of the reference tone panel: its legends, its place, and the change between a position and the settings. Why: POD_KNOBS. */
-export interface PodKnob { key: string; label: string; legends: string[]; at: [number, number]; d: number; cap: PanelKnob['cap']; small?: boolean;
-  /** The position of a reference tone's settings. */ pos: (settings: PodSettings) => number; /** The settings that a position sets. */ set: (position: number, settings: PodSettings) => Partial<PodSettings> }
+export interface PodKnob { key: string; label: string; legends: string[]; at: [number, number]; diameter: number; cap: PanelKnob['cap']; small?: boolean;
+  /** The position of a reference tone's settings. */ positionOf: (settings: PodSettings) => number; /** The settings that a position sets. */ set: (position: number, settings: PodSettings) => Partial<PodSettings> }
 /** The FREQUENCY positions (hertz). Why: the legends and the settings of FREQUENCY L and R. */
 const FREQUENCIES_HERTZ = [100, 400, 1000, 4000, 10000, 20000];
 /** Gives a frequency legend ("1k"). Why: short legends round a knob. */
@@ -33,21 +33,21 @@ const CHANNEL_MODES = ['stereo', 'left', 'right', 'invert'] as const;
 const BEEPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 10]];
 /** The reference tone panel's knobs. Why: the panel, the paint, the turn and the API (Application Programming Interface) card read them. */
 export const POD_KNOBS: PodKnob[] = [
-  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...FREQUENCIES_HERTZ.map(frequencyLegend)], at: [14, 118], d: 11, cap: 'black',
-    pos: (settings) => (settings.freq ? FREQUENCIES_HERTZ.indexOf(settings.freq) + 1 : 0), set: (position, settings) => ({ freq: position ? FREQUENCIES_HERTZ[position - 1] : 0, freqR: position && settings.freqR ? settings.freqR : null }) },
-  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...FREQUENCIES_HERTZ.map(frequencyLegend)], at: [39.54, 118], d: 11, cap: 'black',
-    pos: (settings) => (settings.freqR && settings.freqR !== settings.freq ? FREQUENCIES_HERTZ.indexOf(settings.freqR) + 1 : 0), set: (position, settings) => ({ freqR: position && FREQUENCIES_HERTZ[position - 1] !== settings.freq ? FREQUENCIES_HERTZ[position - 1] : null }) },
+  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...FREQUENCIES_HERTZ.map(frequencyLegend)], at: [14, 118], diameter: 11, cap: 'black',
+    positionOf: (settings) => (settings.freq ? FREQUENCIES_HERTZ.indexOf(settings.freq) + 1 : 0), set: (position, settings) => ({ freq: position ? FREQUENCIES_HERTZ[position - 1] : 0, freqR: position && settings.freqR ? settings.freqR : null }) },
+  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...FREQUENCIES_HERTZ.map(frequencyLegend)], at: [39.54, 118], diameter: 11, cap: 'black',
+    positionOf: (settings) => (settings.freqR && settings.freqR !== settings.freq ? FREQUENCIES_HERTZ.indexOf(settings.freqR) + 1 : 0), set: (position, settings) => ({ freqR: position && FREQUENCIES_HERTZ[position - 1] !== settings.freq ? FREQUENCIES_HERTZ[position - 1] : null }) },
   // LEVEL is the reference tone's on / off (user, 2026-12-08: "the red knob should be the on off switch"): OFF stops it, a level plays it.
-  { key: 'lvl', label: 'LEVEL (dBFS)', legends: LEVELS.map((level) => (level <= -100 ? 'OFF' : `${level}`)), at: [26.77, 158], d: 13, cap: 'red',
-    pos: (settings) => Math.max(0, LEVELS.indexOf(settings.levelDb)), set: (position) => ({ levelDb: LEVELS[position] }) },
-  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 64], d: 11, cap: 'black',
-    pos: (settings) => Math.max(0, CHANNEL_MODES.indexOf(settings.channelMode as typeof CHANNEL_MODES[number])), set: (position) => ({ channelMode: CHANNEL_MODES[position] }) },
-  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 64], d: 11, cap: 'black', small: true,
-    pos: (settings) => Math.max(0, BEEPS.findIndex(([beepCount, pulsesPerSecond]) => beepCount === (settings.pps ? 0 : settings.beep ?? 0) && pulsesPerSecond === (settings.pps ?? 0))), set: (position) => ({ beep: BEEPS[position][0], pps: BEEPS[position][1] }) },
+  { key: 'lvl', label: 'LEVEL (dBFS)', legends: LEVELS.map((level) => (level <= -100 ? 'OFF' : `${level}`)), at: [26.77, 158], diameter: 13, cap: 'red',
+    positionOf: (settings) => Math.max(0, LEVELS.indexOf(settings.levelDb)), set: (position) => ({ levelDb: LEVELS[position] }) },
+  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 64], diameter: 11, cap: 'black',
+    positionOf: (settings) => Math.max(0, CHANNEL_MODES.indexOf(settings.channelMode as typeof CHANNEL_MODES[number])), set: (position) => ({ channelMode: CHANNEL_MODES[position] }) },
+  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 64], diameter: 11, cap: 'black', small: true,
+    positionOf: (settings) => Math.max(0, BEEPS.findIndex(([beepCount, pulsesPerSecond]) => beepCount === (settings.pps ? 0 : settings.beep ?? 0) && pulsesPerSecond === (settings.pps ?? 0))), set: (position) => ({ beep: BEEPS[position][0], pps: BEEPS[position][1] }) },
 ];
 /** Gives the panel item of a reference tone knob. Why: panelHtml draws PanelKnob items. */
 const knobOf = (podKnob: PodKnob): PanelKnob => ({
-  kind: 'knob', key: podKnob.key, label: podKnob.label, at: podKnob.at, d: podKnob.d, cap: podKnob.cap, small: podKnob.small, min: 0, max: podKnob.legends.length - 1, step: 1,
+  kind: 'knob', key: podKnob.key, label: podKnob.label, at: podKnob.at, d: podKnob.diameter, cap: podKnob.cap, small: podKnob.small, min: 0, max: podKnob.legends.length - 1, step: 1,
   ticks: podKnob.legends.length, fmt: (position) => podKnob.legends[Math.round(position)] ?? '', scale: podKnob.legends.map((legend, position) => [position, legend] as [number, string]),
 });
 /** The height of the L ONLY row on the panel (millimetres). Why: the key, its wire, its lamp and its name are on one row. */
@@ -77,4 +77,4 @@ export const POD_PANEL: Panel = {
 export const podTapes = tapeStore('xtm.pod33');
 /** Gives a reference tone's panel settings: the knobs' positions and the L ONLY key. Why: panelHtml draws the panel at these settings. */
 export const podSettings = (settings: PodSettings): Record<string, number | boolean> =>
-  Object.fromEntries([...POD_KNOBS.map((podKnob) => [podKnob.key, podKnob.pos(settings)]), ['lonly', !!settings.beepLeft]]);
+  Object.fromEntries([...POD_KNOBS.map((podKnob) => [podKnob.key, podKnob.positionOf(settings)]), ['lonly', !!settings.beepLeft]]);
