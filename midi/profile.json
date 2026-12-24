@@ -1,0 +1,55 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M446",
+    "M452F",
+    "M452M",
+    "M452S",
+    "POD-33",
+    "POD-33A",
+    "POD-33D"
+  ],
+  "names": [
+    "Reference Tone",
+    "Ascending Shepard Tone",
+    "Descending Shepard Tone",
+    "McCurdy OT157 Multi-Frequency Oscillator",
+    "Bit Spitter",
+    "Bit Spitter Extras",
+    "Bit Spitter Set",
+    "Bit Spitter Pair",
+    "Bit Flooding Batch",
+    "Arpeggio Channel",
+    "Arpeggio Tracks",
+    "Arpeggio Control"
+  ],
+  "devices": [
+    {
+      "plugin": "mxl",
+      "bucket": "CONTROL",
+      "bucket_identifier": 19,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "13",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": []
+    }
+  ]
+}
