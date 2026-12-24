@@ -17,10 +17,12 @@
  *
  * How it works: a sine from the TONES rack's own tone source (../dsp/sine.ts startSineTone), at the frequency and level
  * of the panel, played on this computer's output through its own AudioContext (made by the first ON, the browser's rule
- * for sound). It does not make a flow of the Audio Tap: the Tap's tone generator (apps/mxl reftones.rs) has four
- * references, all the POD-33's; an OT157 flow there is a change to the Tap (see TEST.md).
+ * for sound). With an Audio Tap, the panel also sets the Tap's own oscillator (POST /api/mxl/ot157, apps/mxl ot157.rs),
+ * so the tone is the flow wbs-flow-ot157 for the router and the meters. Without a Tap (or with one that is older or
+ * refuses test signals) it plays on this computer only.
  *
- * The panel stays in this browser; ON does not (after a reload it is silent until the toggle is pushed).
+ * The panel stays in this browser; ON does not. After a reload the computer's output is silent until the toggle is
+ * pushed; a Tap flow that is still on shows as ON, and the toggle stops it.
  *
  * Why a separate file: the face loads only when the reference tones rack is built (import() from generators-view.ts), so it
  * stays out of the launch JavaScript. Used by: generators-view.ts.
@@ -31,6 +33,7 @@ import { shownFrames } from '../../../src/modules/visible-loop';
 import {
   knobDefinitions, pointerKnob, setKnob, bindKnobs, letterBadge, pointAround, knobAngle, escapeMarkup,
 } from '../../../src/views/xtm/controls/mccurdy-panel-parts';
+import { tapBase } from '../../../src/core/tap-base';
 import './ot157.css';
 
 /** The RANGE positions: the multiplier of the dial and the legend. */
@@ -122,6 +125,27 @@ class Oscillator {
   }
 }
 
+/** The Tap's route for its oscillator flow. */
+const TAP_ROUTE = `${tapBase()}/api/mxl/ot157`;
+/** The wait before a change of the panel goes to the Tap, milliseconds: a turned knob sends its last place only. */
+const TAP_WAIT_MILLISECONDS = 80;
+
+/** What the panel asks of the Tap's oscillator: the wire names of POST /api/mxl/ot157. */
+interface TapRequest { on?: boolean; 'freq': number; 'level_db': number }
+
+/** Sends the panel to the Tap (or with no request reads it). Gives whether the Tap's flow is on; null with no Tap, or a
+ * refusal. Why: the face shows where the tone plays. */
+const askTap = async (request?: TapRequest): Promise<boolean | null> => {
+  try {
+    const response = await fetch(TAP_ROUTE, request
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) }
+      : undefined);
+    if (!response.ok) return null;
+    const answer = await response.json() as { on?: unknown };
+    return typeof answer.on === 'boolean' ? answer.on : null;
+  } catch { return null; }
+};
+
 /** White silk-screen text. */
 const silk = (left: number, top: number, words: string, size = 9, anchor = 'middle') =>
   `<text x="${left}" y="${top}" text-anchor="${anchor}" font-size="${size}" class="mc-silk">${escapeMarkup(words)}</text>`;
@@ -188,7 +212,7 @@ function meterTop(dbu: number): number {
 
 /** Puts the M446 at the end of the reference tones bay and starts it. Why: generators-view.ts calls it once, after its build. */
 export function mountOt157(bay: HTMLElement): void {
-  bay.insertAdjacentHTML('beforeend', `<section class="wbs-mod mc-ot157" data-mc-model="M446" aria-label="M446 McCURDY OT157 multi-frequency oscillator" title="M446 McCURDY OT157: RANGE × FREQUENCY = 20 Hz … 20 kHz; OUTPUT LEVEL −50 … +18 dBu (0 dBu = −18 dBFS), TRIM ±1 dB; ON / OFF plays it on this computer">
+  bay.insertAdjacentHTML('beforeend', `<section class="wbs-mod mc-ot157" data-mc-model="M446" aria-label="M446 McCURDY OT157 multi-frequency oscillator" title="M446 McCURDY OT157: RANGE × FREQUENCY = 20 Hz … 20 kHz; OUTPUT LEVEL −50 … +18 dBu (0 dBu = −18 dBFS), TRIM ±1 dB; ON / OFF plays it on this computer, and in the Tap flow wbs-flow-ot157">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span data-homage="OT157">M446</span></div>
     <div class="mc-ot-well">${faceSvg()}</div>
     <div class="wbs-mod-does">OSCILLATOR</div>
@@ -197,6 +221,10 @@ export function mountOt157(bay: HTMLElement): void {
   const panel = loadPanel();
   const oscillator = new Oscillator();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(panel)); } catch { /* a private window */ } };
+  // Whether the Tap's oscillator flow is on (false with no Tap).
+  let inTap = false;
+  let waiting = 0;
+  const request = (on?: boolean): TapRequest => ({ on, 'freq': frequencyOf(panel), 'level_db': levelOf(panel) + ZERO_DBU_AT_DBFS });
   const paint = () => {
     setKnob(section, 'range', panel.range / (RANGES.length - 1), RANGES[panel.range]![1], RANGE_SWEEP);
     setKnob(section, 'frequency', panel.dial, `${dialNumber(panel.dial).toFixed(2)} (${frequencyText(frequencyOf(panel))})`);
@@ -205,9 +233,15 @@ export function mountOt157(bay: HTMLElement): void {
     const toggle = section.querySelector('[data-mc-toggle]');
     toggle?.setAttribute('aria-checked', String(oscillator.on));
     toggle?.querySelector('.mc-ot-bat')?.setAttribute('d', oscillator.on ? 'M46 393L46 381' : 'M46 393L46 405');
-    section.title = `M446 McCURDY OT157: ${frequencyText(frequencyOf(panel))} at ${levelText(levelOf(panel))} (${(levelOf(panel) + ZERO_DBU_AT_DBFS).toFixed(1)} dBFS), ${oscillator.on ? 'ON, playing on this computer' : 'OFF'}`;
+    section.title = `M446 McCURDY OT157: ${frequencyText(frequencyOf(panel))} at ${levelText(levelOf(panel))} (${(levelOf(panel) + ZERO_DBU_AT_DBFS).toFixed(1)} dBFS), ${oscillator.on ? `ON${inTap ? ', in the Tap flow wbs-flow-ot157' : ', on this computer only'}` : 'OFF'}`;
   };
-  const changed = () => { save(); oscillator.apply(panel); paint(); };
+  const changed = () => {
+    save();
+    oscillator.apply(panel);
+    paint();
+    window.clearTimeout(waiting);
+    if (oscillator.on) waiting = window.setTimeout(() => void askTap(request()), TAP_WAIT_MILLISECONDS);
+  };
   bindKnobs(section, (key) => {
     if (key === 'range') return { steps: RANGES.length, now: () => panel.range, turn: (position) => { panel.range = Math.round(position); changed(); } };
     if (key === 'level') return { steps: LEVELS.length, now: () => panel.level, turn: (position) => { panel.level = Math.round(position); changed(); } };
@@ -215,12 +249,19 @@ export function mountOt157(bay: HTMLElement): void {
     if (key === 'trim') return { now: () => (panel.trim + TRIM_RANGE) / (2 * TRIM_RANGE), turn: (travel) => { panel.trim = Math.round((travel * 2 - 1) * TRIM_RANGE * 20) / 20; changed(); } };
     return undefined;
   });
-  const toggle = () => { oscillator.set(!oscillator.on, panel); paint(); };
+  const toggle = () => {
+    oscillator.set(!oscillator.on, panel);
+    inTap = false;
+    paint();
+    window.clearTimeout(waiting);
+    void askTap(request(oscillator.on)).then((on) => { inTap = on === true; paint(); });
+  };
   section.addEventListener('click', (clickEvent) => { if ((clickEvent.target as Element).closest('[data-mc-toggle]')) toggle(); });
   section.addEventListener('keydown', (keyEvent) => {
     if ((keyEvent.key === 'Enter' || keyEvent.key === ' ') && (keyEvent.target as Element).closest('[data-mc-toggle]')) { keyEvent.preventDefault(); toggle(); }
   });
   paint();
+  void askTap().then((on) => { if (on) { oscillator.on = true; inTap = true; paint(); } });
   // The edgewise meter: the needle follows the level sent, with a little ballistics, only while the rack shows.
   const needle = section.querySelector<SVGPathElement>('[data-mc-needle]');
   let shown = METER_LOWEST - 2;

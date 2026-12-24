@@ -52,6 +52,7 @@
     },
     {
       "model": "M446",
+      "homage": "OT157",
       "name": "McCurdy OT157 Multi-Frequency Oscillator",
       "foot": "OSCILLATOR",
       "does": "A SINE, 20 HZ TO 20 KHZ, -50 TO +18 DBU",
