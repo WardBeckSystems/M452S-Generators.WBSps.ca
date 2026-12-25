@@ -1,6 +1,6 @@
 # Test: Generators
 
-The test-signal generators: the POD-33 reference tones, the Shepard tones, the M452S Bit Spitters and their SET, the
+The test-signal generators: the POD-33 reference tones, the Shepard tones, the M446 oscillator, the M452S Bit Spitters and their SET, the
 M452F BATCH and the M452M arpeggio.
 
 ## Automated test
@@ -18,9 +18,9 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 |---|---|
 | Links | Each link in this repo's Markdown and HTML goes to a file that git tracks, and each `#anchor` goes to a heading |
 | `cargo test` of `Generators/rust/Cargo.toml` (in the Audio Tap's clone) | The crate's tests; the example compiles |
-| The XTM, headless, TONES → REF TONES | At least 7 modules; POD-33, POD-33A, POD-33D shown; no part outside its module; no script error |
+| The XTM, headless, TONES → REF TONES | At least 8 modules; POD-33, POD-33A, POD-33D, M446 shown; four M446 knobs; no part outside its module; no script error |
 | The XTM, headless, TONES → SPITTERS | At least 8 modules; M452S, M452F shown; no part outside its module; no script error |
-| The XTM, headless, TONES → ARPEGGIO | At least 10 modules; M452M shown; `.rc-arp-roll`; no part outside its module; no script error |
+| The XTM, headless, TONES → ARPEGGIO | At least 10 modules; M452M shown; 8 × `.rc-arp-roll`; no part outside its module; no script error |
 | `GET` `/api/bitbuddy`, `/api/bitspitters`, `/api/batch`, `/api/arpeggio`, `/api/shepard` (only when the Tap answers on :8467) | Each gives 200 JSON with the listed keys |
 
 Exit 0: each part passed or was skipped. A failure shows the cause below the summary table; the screenshot is in the
@@ -40,7 +40,9 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    that NETWORK GOOD / BAD / UGLY changes what a receiver hears.
 5. Push the M452F BATCH key. Make sure that one strip for each batch flow lights while it sends. Push it again. Make sure
    that they stop.
-6. Open TONES → ARPEGGIO. Push NEW. Make sure that the eight note rolls change. Push PLAY. Make sure that the song
+6. On TONES → REF TONES, push the toggle of the M446 to ON. Make sure that the tone plays. With a Tap, make sure that the
+   flow `wbs-flow-ot157` shows on the meters.
+7. Open TONES → ARPEGGIO. Push NEW. Make sure that the eight note rolls change. Push PLAY. Make sure that the song
    starts, and that TEMPO changes its speed.
 
 Last test by hand: no record.
