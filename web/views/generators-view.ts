@@ -68,7 +68,7 @@ export class GeneratorsView {
   private bitSet8 = new BitSpitterSetPanel();
   private batch = new BitSpitterBatchPanel();
   private arpeggio = new ArpeggioPanel();
-  /** The two Shepard diagonals beside the PHASE meter. Why: POD-33A and POD-33D are one panel. */
+  /** The two Shepard diagonals after the POD-33 tones. Why: POD-33A and POD-33D are one panel. */
   private shepard = new ShepardPanel();
   private cbc: CbcReply = {};
   private stopCbc: () => void = () => {};

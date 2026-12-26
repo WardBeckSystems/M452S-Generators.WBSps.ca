@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * POD-33A ASCENDING and POD-33D DESCENDING, the two diagonal generators beside the PHASE meter. Each is half of a
+ * POD-33A ASCENDING and POD-33D DESCENDING, the two diagonal generators after the POD-33 tones. Each is half of a
  * Shepard tone: eight voices, one on each channel, an octave apart. In the POD-33A the pitch and the level of each
  * voice go up together; in the POD-33D they go down together. The tone seems to go on for ever.
  *
@@ -74,7 +74,7 @@ export class ShepardPanel {
   /** The time of the last change by hand. Why: a poll that left before the change must not turn the knob back. */
   private touched = 0;
 
-  /** Gives the HTML of both modules, as one group: a narrow rack moves both to its next tab, never one. The PHASE module goes before the first one (src/views/data-stream-view.ts). */
+  /** Gives the HTML of both modules, as one group: a narrow rack moves both to its next tab, never one. */
   html(): string {
     return BOTH.map(([direction, model, does]) => `
               <section class="wbs-mod rc-shep" data-shep="${direction}"${direction === 'up' ? ' data-rack-group' : ''}>
