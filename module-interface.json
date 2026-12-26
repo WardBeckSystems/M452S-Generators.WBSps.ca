@@ -4,7 +4,7 @@
   "path": "Generators.WBSps.ca",
   "shell": {
     "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
-    "commit": "0ea9d304cfc4b52c7be0bf223346b0e8d68f776e"
+    "commit": "06092b93597c7c3444e33f701b1c96cbf40a29d6"
   },
   "takes": {
     "shell": [
