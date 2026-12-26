@@ -31,6 +31,7 @@ import { knobDrag, wheelNotches } from '../../../src/modules/knob-drag';
 import { ShepardPanel, type BarsFactory } from './shepard-panel';
 import { POD_KNOBS, POD_PANEL, podSettings, podTapes, type PodKnob } from './pod33-panel';
 import { tapBase } from '../../../src/core/tap-base';
+import { escapeMarkup } from '../../../src/core/escape-markup';
 
 /** The Tap's address. Why: the CBC tools and the POST helper call the Tap. */
 const DAEMON = tapBase();
@@ -382,7 +383,7 @@ ${this.arpeggio.html()}
       if (!select || !list?.length || document.activeElement === select) return;
       const key = list.join('|');
       if (select.dataset.key !== key) {
-        select.innerHTML = list.map((pattern) => `<option value="${pattern.replace(/"/g, '&quot;')}">${pattern}</option>`).join('');
+        select.innerHTML = list.map((pattern) => `<option value="${escapeMarkup(pattern)}">${escapeMarkup(pattern)}</option>`).join('');
         select.dataset.key = key;
       }
       if (current && list.includes(current)) select.value = current;

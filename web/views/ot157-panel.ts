@@ -30,11 +30,10 @@
 
 import { startSineTone } from '../dsp/sine';
 import { shownFrames } from '../../../src/modules/visible-loop';
-import {
-  knobDefinitions, pointerKnob, setKnob, bindKnobs, letterBadge, pointAround, knobAngle, escapeMarkup,
-} from '../../../src/views/xtm/controls/mccurdy-panel-parts';
+import { knobDefinitions, pointerKnob, setKnob, bindKnobs, letterBadge, pointAround, knobAngle } from '../../../src/views/xtm/controls/mccurdy-panel-parts';
 import { tapBase } from '../../../src/core/tap-base';
 import './ot157.css';
+import { escapeMarkup } from '../../../src/core/escape-markup';
 
 /** The RANGE positions: the multiplier of the dial and the legend. */
 const RANGES: [number, string][] = [[10, '\u00d710'], [100, '\u00d7100'], [1000, '\u00d71K']];
