@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "Generators.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "src/app/api-hover",
+      "src/core/tap-base",
+      "src/modules/insert-rack",
+      "src/modules/knob-drag",
+      "src/modules/masking-tape",
+      "src/modules/visible-loop",
+      "src/views/xtm/controls/mccurdy-panel-parts",
+      "src/views/xtm/lib/dot-name",
+      "src/views/xtm/lib/dot-step",
+      "src/views/xtm/lib/refused-key"
+    ],
+    "otherModules": [],
+    "packages": [],
+    "audioTapWorkspace": [],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": true,
+  "notYet": []
+}
