@@ -106,7 +106,7 @@ export class GeneratorsView {
     const referenceText = keyData.irMod?.match(/^POD(\d)$/)?.[1];
     if (referenceText === undefined) return null;
     const router = this.router, referenceIndex = +referenceText, on = this.isReferenceOn(referenceIndex);
-    const settings: Pod33Config = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+    const settings: Pod33Config = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const tone = (settings: Pod33Config, restart: boolean) => ({ freq: settings.freq, freq_r: settings.freqR ?? null, level_db: settings.levelDb, channel: settings.channelMode,
       beep_hz: settings.beep ?? 0, beep_left: !!settings.beepLeft, pps: settings.pps ?? 0, restart });
     const module = `POD-33 Reference Tone · REF ${referenceIndex + 1}`;
@@ -259,7 +259,7 @@ export class GeneratorsView {
               <section class="wbs-mod rc-pod-out" data-pod-row="${referenceIndex}">
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${referenceIndex}"></div>
-                <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${referenceIndex}` }, POD_PANEL, podSettings({ ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) }), { scope: `<canvas class="rc-pod-scope" data-pod-scope="${referenceIndex}" aria-label="REF ${referenceIndex + 1} scope"></canvas>` })}</div>
+                <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${referenceIndex}` }, POD_PANEL, podSettings({ ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) }), { scope: `<canvas class="rc-pod-scope" data-pod-scope="${referenceIndex}" aria-label="REF ${referenceIndex + 1} scope"></canvas>` })}</div>
               </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}<i class="wbs-spacer" aria-hidden="true"></i>${this.shepard.html()}
         </div>
         </div>
@@ -304,9 +304,9 @@ ${this.arpeggio.html()}
       const keyData = button.dataset;
       if (button.id === 'btnTogglePod33') return router.setPod33(!router.pod33Engaged);
       if (button.id === 'btnCbcPipeline') return this.toggleCbcPipeline();
-      if (keyData.podRef !== undefined) return router.setPod33Config({ refClock: keyData.podRef as any });
+      if (keyData.podRef !== undefined) return router.setPod33Configuration({ refClock: keyData.podRef as any });
       const out = keyData.podOut !== undefined ? +keyData.podOut : keyData.irMod?.startsWith('POD') ? +keyData.irMod.slice(3) : router.pod33Out ?? 0;
-      const setOutput = (patch: any) => (router.setPod33Output ? router.setPod33Output(out, patch) : router.setPod33Config(patch));
+      const setOutput = (patch: any) => (router.setPod33Output ? router.setPod33Output(out, patch) : router.setPod33Configuration(patch));
       if (keyData.irKey === 'lonly' && keyData.irMod?.startsWith('POD')) return setOutput({ beepLeft: !(router.pod33Outputs?.[out] as any)?.beepLeft });
       if (keyData.cbcLvl !== undefined) {
         const level = parseFloat(keyData.cbcLvl);
@@ -423,7 +423,7 @@ ${this.arpeggio.html()}
    * Why: the user can see what each reference tone sends.
    */
   private drawScope(canvas: HTMLCanvasElement): void {
-    const referenceIndex = +canvas.dataset.podScope!, router = this.router, settings = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+    const referenceIndex = +canvas.dataset.podScope!, router = this.router, settings = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const size = this.scopeSize.get(canvas);
     if (!size) { this.scopeSize.set(canvas, [0, 0]); this.scopeResizeObserver.observe(canvas); return; }
     const pixelRatio = window.devicePixelRatio || 1, width = Math.round(size[0] * pixelRatio), height = Math.round(size[1] * pixelRatio);
@@ -470,7 +470,7 @@ ${this.arpeggio.html()}
    */
   private toggleReference(referenceIndex: number): void {
     const router = this.router;
-    if (router.setPod33Ref) return router.setPod33Ref(referenceIndex, !this.isReferenceOn(referenceIndex));
+    if (router.setPod33Reference) return router.setPod33Reference(referenceIndex, !this.isReferenceOn(referenceIndex));
     if (this.isReferenceOn(referenceIndex)) return router.setPod33(false);
     if (router.playPod33Output) return router.playPod33Output(referenceIndex);
     router.setPod33(true); // An older host without play for each output: the POD-33 as one unit.
@@ -489,15 +489,15 @@ ${this.arpeggio.html()}
   private turnPod(knobElement: HTMLElement, position: number): void {
     const router = this.router, referenceIndex = +knobElement.dataset.irMod!.slice(3), knob = POD_KNOBS.find((candidate) => candidate.key === knobElement.dataset.irKey);
     if (!knob) return;
-    const settings: Pod33Config = { ...router.pod33Config, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+    const settings: Pod33Config = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const clampedPosition = Math.max(0, Math.min(knob.legends.length - 1, Math.round(position)));
     if (clampedPosition === knob.positionOf(settings)) return;
     const patch = knob.set(clampedPosition, settings);
-    if (router.setPod33Output) router.setPod33Output(referenceIndex, patch); else router.setPod33Config(patch);
+    if (router.setPod33Output) router.setPod33Output(referenceIndex, patch); else router.setPod33Configuration(patch);
     this.paintKnob(knobElement, knob, clampedPosition);
     // LEVEL is the on / off: OFF stops this reference tone, a level plays it.
     if (knob.key === 'lvl') {
-      if (!clampedPosition && this.isReferenceOn(referenceIndex)) { if (router.setPod33Ref) router.setPod33Ref(referenceIndex, false); else router.setPod33(false); }
+      if (!clampedPosition && this.isReferenceOn(referenceIndex)) { if (router.setPod33Reference) router.setPod33Reference(referenceIndex, false); else router.setPod33(false); }
       else if (clampedPosition && !this.isReferenceOn(referenceIndex)) this.toggleReference(referenceIndex);
     }
   }
@@ -533,7 +533,7 @@ ${this.arpeggio.html()}
   private refresh(): void {
     const root = this.podRoot;
     const router = this.router;
-    const pod33Settings = router.pod33Config;
+    const pod33Settings = router.pod33Configuration;
 
     const pod = root.querySelector('#btnTogglePod33');
     if (pod) {

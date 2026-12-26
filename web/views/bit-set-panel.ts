@@ -103,7 +103,7 @@ export class BitSetPanel {
       const name = file.name + (decoded.length > frameCount ? ` (first ${LONGEST_FILE_SECONDS} s)` : '');
       this.loading = this.router.setBitBuddyFile
         ? ((await this.router.setBitBuddyFile(name, leftChannel, rightChannel, 48000)) ? '' : 'the TAP did not take the file: playing it in the browser only')
-        : (this.router.setBitBuddyConfig({ pattern: 'file', fileName: name }), '');
+        : (this.router.setBitBuddyConfiguration({ pattern: 'file', fileName: name }), '');
     } catch {
       this.loading = `${file.name}: not an audio file this browser can decode`;
     }
@@ -148,7 +148,7 @@ export class BitSetPanel {
       const button = (clickEvent.target as Element).closest('button');
       if (!button || !button.closest('.rc-bs-panel')) return;
       // The file source: pick a file when none is loaded, or to change it.
-      if (button.dataset.abbPat === 'file' && (!this.hasFile || this.router.bitBuddyConfig.pattern === 'file')) return input?.click();
+      if (button.dataset.abbPat === 'file' && (!this.hasFile || this.router.bitBuddyConfiguration.pattern === 'file')) return input?.click();
       this.press(button);
       this.paint(root);
     });
@@ -159,12 +159,12 @@ export class BitSetPanel {
     const change = this.change(button);
     if (!change) return;
     if ('power' in change) return this.router.setBitBuddy(change.power);
-    this.router.setBitBuddyConfig(change.patch);
+    this.router.setBitBuddyConfiguration(change.patch);
   }
 
   /** Gives what a key does: the power key switches the unit; each other key changes the settings. Why: the click and the API card. */
   private change(button: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
-    const router = this.router, settings = router.bitBuddyConfig, keyData = button.dataset;
+    const router = this.router, settings = router.bitBuddyConfiguration, keyData = button.dataset;
     const patch = (settingsPatch: Partial<BitBuddyConfig>) => ({ patch: settingsPatch });
     if (button.id === 'btnToggleBitSpitter') return { power: !router.bitBuddyEngaged };
     if (keyData.bsLvl !== undefined) return patch({ level: keyData.bsLvl === 'off' ? null : (+keyData.bsLvl as 0 | -12 | -20) });
@@ -185,13 +185,13 @@ export class BitSetPanel {
   apiOf(element: Element): ApiTarget | null {
     const hovered = element as HTMLElement;
     if (hovered.tagName !== 'BUTTON' || !hovered.closest('.rc-bs-panel')) return null;
-    const router = this.router, settings = router.bitBuddyConfig, on = router.bitBuddyEngaged;
+    const router = this.router, settings = router.bitBuddyConfiguration, on = router.bitBuddyEngaged;
     const extras = !!hovered.closest('section[title]');
     const module = extras ? 'M452S Bit Spitter · XTM extras (the fault generator)' : 'M452S Audio Bit Spitter';
     const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (X67-4)';
     if (hovered.id === 'btnToggleBitSpitter') {
       return { module, does, control: 'M452S (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
-        body: on ? { active: false } : payload(settings, router.extRefLocked), read: '/api/bitbuddy → active' };
+        body: on ? { active: false } : payload(settings, router.externalReferenceLocked), read: '/api/bitbuddy → active' };
     }
     const groupAttribute = Object.keys(LIT).find((attribute) => hovered.hasAttribute(`data-${attribute}`));
     const group = groupAttribute ? [...PANEL, ...EXTRAS].find((candidate) => candidate.attr === groupAttribute) : undefined;
@@ -206,7 +206,7 @@ export class BitSetPanel {
     }
     const change = this.change(hovered);
     if (!change || !('patch' in change)) return null;
-    const body = { ...payload({ ...settings, ...change.patch }, router.extRefLocked), restart: true };
+    const body = { ...payload({ ...settings, ...change.patch }, router.externalReferenceLocked), restart: true };
     // Off: the page keeps it. The body is what POST /api/bitbuddy sends when the M452S goes on (a POST switches it on).
     if (!on) {
       return { module, does, control: group.title, value, range, method: 'LOCAL',
@@ -217,7 +217,7 @@ export class BitSetPanel {
 
   /** Lights the keys, the rings and the power key from the router's settings. Why: each router change and click. */
   paint(root: HTMLElement): void {
-    const router = this.router, settings = router.bitBuddyConfig, on = router.bitBuddyEngaged;
+    const router = this.router, settings = router.bitBuddyConfiguration, on = router.bitBuddyEngaged;
     const mark = (attributeName: string, lit: (value: string) => boolean) =>
       root.querySelectorAll(`.rc-bs-panel [data-${attributeName}]`).forEach((element) => element.classList.toggle('active', lit(element.getAttribute(`data-${attributeName}`)!)));
     Object.entries(LIT).forEach(([attributeName, lit]) => mark(attributeName, (value) => lit(value, settings)));
@@ -232,7 +232,7 @@ export class BitSetPanel {
     // One line: what is on the AES output (or why nothing is).
     const statusLine = root.querySelector('#bsStatus');
     if (statusLine) {
-      const externalLock = settings.ext && router.extRefLocked;
+      const externalLock = settings.ext && router.externalReferenceLocked;
       const how = settings.bOff ? 'B off' : [settings.invert && 'B Ø 180°', settings.cycle && 'B cycling'].filter(Boolean).join(', ') || 'A + B';
       const levelText = settings.level === null ? 'OFF' : `${settings.level} dBFS`;
       const names: Record<string, string> = { sweep: 'sweep 20 Hz–20 kHz', sweepdown: 'sweep 20 kHz–20 Hz', sweeplin: 'linear sweep 20 Hz–20 kHz', pink: 'pink noise', white: 'white noise', brown: 'brown noise', walk1s: 'walking 1s', prbs: 'PRBS-15', minmax: 'min/max' };

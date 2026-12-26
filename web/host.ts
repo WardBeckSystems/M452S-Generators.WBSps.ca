@@ -27,7 +27,7 @@ export interface GeneratorEngine {
 
 /** The router state that the generators' views change (in the XTM, the Web Router owns it). Why: the POD-33 and M452S state lives in the router. */
 export interface GeneratorRouter {
-  pod33Config: Pod33Config;
+  pod33Configuration: Pod33Config;
   /** The four rear AES (Audio Engineering Society) outputs, each with its own frequency / level / channel (optional for older hosts). */
   pod33Outputs?: Pick<Pod33Config, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>[];
   /** The output that plays. */
@@ -38,15 +38,15 @@ export interface GeneratorRouter {
   pod33Engaged: boolean;
   /** Each reference tone on or off by itself (optional for older hosts: then one reference tone plays at a time). */
   pod33On?: boolean[];
-  setPod33Ref?(referenceIndex: number, on: boolean): void;
-  bitBuddyConfig: BitBuddyConfig;
+  setPod33Reference?(referenceIndex: number, on: boolean): void;
+  bitBuddyConfiguration: BitBuddyConfig;
   bitBuddyEngaged: boolean;
-  readonly extRefLocked: boolean;
+  readonly externalReferenceLocked: boolean;
   onChange(listener: (router: any) => void): () => void;
   setPod33(on: boolean): void;
-  setPod33Config(patch: Partial<Pod33Config>): void;
+  setPod33Configuration(patch: Partial<Pod33Config>): void;
   setBitBuddy(on: boolean): void;
-  setBitBuddyConfig(patch: Partial<BitBuddyConfig>): void;
+  setBitBuddyConfiguration(patch: Partial<BitBuddyConfig>): void;
   /** Loads the Bit Spitter's looped file (decoded PCM (pulse-code modulation)) into the host's players. */
   setBitBuddyFile?(name: string, leftSamples: Float32Array, rightSamples: Float32Array, rate: number): Promise<boolean>;
 }
