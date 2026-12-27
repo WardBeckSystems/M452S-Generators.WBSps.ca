@@ -32,6 +32,9 @@ pub const LEVEL_RANGE: (f64, f64) = (-60.0, 0.0);
 pub const OCTAVE_S_RANGE: (f64, f64) = (0.5, 60.0);
 /// The time constant of a level change, seconds. Why: a step of the knob gives no click.
 const SMOOTH_SECONDS: f64 = 0.02;
+/// The frames between two exact looks at the gain and the pitch. Why: two thirds of a millisecond at 48 kilohertz, in
+/// which a voice moves far less than can be heard.
+const CONTROL_FRAMES: usize = 32;
 
 /// The way that the tone seems to go. Why: there is one generator for each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,7 +91,12 @@ impl Shepard {
 
     /// Gives the place (0 = low, 1 = high) of voice `channel` now. Why: the tests and the fill use one law.
     pub fn place(&self, channel: usize) -> f64 {
-        let place = (self.time + channel as f64 / VOICES as f64).fract();
+        self.place_at(self.time, channel)
+    }
+
+    /// Gives the place of voice `channel` when voice 1 is at `time` on the path.
+    fn place_at(&self, time: f64, channel: usize) -> f64 {
+        let place = (time + channel as f64 / VOICES as f64).fract();
         // Down is the mirror: on the bars the one diagonal climbs to the right and the other falls to the right.
         match self.direction {
             Direction::Up => place,
@@ -97,18 +105,48 @@ impl Shepard {
     }
 
     /// Fills `out[channel]` for each voice (at most `VOICES`). Why: the flow writes planar blocks.
+    ///
+    /// The gain and the pitch are worked out each `CONTROL_FRAMES` frames and go in a straight line between: a voice
+    /// needs 40 seconds or more for its path, and a power, an exponential and a cosine for each sample of sixteen voices cost most
+    /// of the generator's processor time (Ward-Beck-Audio-Tap#38).
     pub fn fill(&mut self, out: &mut [Vec<f64>]) {
         let frames = out.iter().map(|channel_samples| channel_samples.len()).min().unwrap_or(0);
         let step = 1.0 / (self.rate * self.octave_seconds * VOICES as f64);
         let smooth = 1.0 - (-1.0 / (SMOOTH_SECONDS * self.rate)).exp();
-        for frame in 0..frames {
-            self.amplitude += (self.want - self.amplitude) * smooth;
+        let mut done = 0;
+        while done < frames {
+            let length = (frames - done).min(CONTROL_FRAMES);
+            let (amplitude_before, time_before) = (self.amplitude, self.time);
             for (channel, channel_samples) in out.iter_mut().enumerate().take(VOICES) {
-                let place = self.place(channel);
-                channel_samples[frame] = self.amplitude * gain(place) * (2.0 * PI * self.phase[channel]).sin();
-                self.phase[channel] = (self.phase[channel] + pitch_hertz(place) / self.rate).fract();
+                let (mut amplitude, mut time, mut phase) = (amplitude_before, time_before, self.phase[channel]);
+                let first = self.place_at(time_before, channel);
+                let last = self.place_at((time_before + step * length as f64).fract(), channel);
+                // A voice that starts again in this stretch jumps: it is worked out frame by frame.
+                let jumps = (last - first).abs() > 0.5;
+                let (mut level, mut increment) = (gain(first), pitch_hertz(first) / self.rate);
+                let level_change = (gain(last) - level) / length as f64;
+                let increment_change = (pitch_hertz(last) / self.rate - increment) / length as f64;
+                for sample in &mut channel_samples[done..done + length] {
+                    amplitude += (self.want - amplitude) * smooth;
+                    if jumps {
+                        let place = self.place_at(time, channel);
+                        (level, increment) = (gain(place), pitch_hertz(place) / self.rate);
+                    }
+                    *sample = amplitude * level * (2.0 * PI * phase).sin();
+                    phase = (phase + increment).fract();
+                    if !jumps {
+                        level += level_change;
+                        increment += increment_change;
+                    }
+                    time = (time + step).fract();
+                }
+                self.phase[channel] = phase;
             }
-            self.time = (self.time + step).fract();
+            for _ in 0..length {
+                self.amplitude += (self.want - self.amplitude) * smooth;
+                self.time = (self.time + step).fract();
+            }
+            done += length;
         }
     }
 }
@@ -118,6 +156,29 @@ mod tests {
     use super::*;
 
     const RATE: u32 = 48000;
+
+    /// The straight lines between the looks give the sound of the exact law, also over the jump of a voice. Why:
+    /// Ward-Beck-Audio-Tap#38.
+    #[test]
+    fn the_fill_follows_the_exact_law() {
+        for direction in [Direction::Up, Direction::Down] {
+            let played = play(direction, 0.0, 12.0);
+            let exact = Shepard::new(RATE, direction, -12.0, 5.0);
+            let step = 1.0 / (exact.rate * exact.octave_seconds * VOICES as f64);
+            let amplitude = 10f64.powf(-12.0 / 20.0);
+            for (channel, channel_samples) in played.iter().enumerate() {
+                let (mut time, mut phase) = (0.0f64, 0.0f64);
+                let mut worst = 0.0f64;
+                for sample in channel_samples {
+                    let place = exact.place_at(time, channel);
+                    worst = worst.max((sample - amplitude * gain(place) * (2.0 * PI * phase).sin()).abs());
+                    phase = (phase + pitch_hertz(place) / exact.rate).fract();
+                    time = (time + step).fract();
+                }
+                assert!(worst < 0.001, "{direction:?} voice {}: {worst}", channel + 1);
+            }
+        }
+    }
 
     /// Plays `seconds` from `at` seconds. Why: the tests hear the generator as a flow does.
     fn play(direction: Direction, at: f64, seconds: f64) -> Vec<Vec<f64>> {
