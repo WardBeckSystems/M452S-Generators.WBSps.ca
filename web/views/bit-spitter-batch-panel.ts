@@ -13,6 +13,7 @@
  */
 
 import { quads, type QuadGroup } from './quads';
+import { escapeMarkup } from '../../../src/core/escape-markup';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
 import { tapBase } from '../../../src/core/tap-base';
@@ -125,7 +126,7 @@ export class BitSpitterBatchPanel {
       // The flows of a quadrant are lines of ONE scribble strip (two pitches each: the block, then its format).
       const lines: string[][] = [[], [], [], []];
       for (const flow of flows) {
-        lines[quadOf(flow)].push(`<div class="wbs-line rc-batch-strip" data-batch-flow="${flow.flow_id}"><b>${short(flow.name)}</b>${format(flow).map((line) => `<span>${line}</span>`).join('')}</div>`);
+        lines[quadOf(flow)].push(`<div class="wbs-line rc-batch-strip" data-batch-flow="${escapeMarkup(flow.flow_id)}"><b>${escapeMarkup(short(flow.name))}</b>${format(flow).map((line) => `<span>${escapeMarkup(line)}</span>`).join('')}</div>`);
       }
       const quarters = lines.map((quarterLines): QuadGroup[] => (quarterLines.length ? [{ html: `<div class="wbs-mod-grp"><div class="wbs-lines" style="--wbs-span:2">${quarterLines.join('')}</div></div>` }] : [])) as [QuadGroup[], QuadGroup[], QuadGroup[], QuadGroup[]];
       box.innerHTML = flows.length ? quads(quarters) : '';
