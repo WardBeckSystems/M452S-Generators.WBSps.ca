@@ -4,7 +4,7 @@
     {"view": "generators", "minModules": 8, "models": ["M452S", "M452F"]},
     {"view": "arpeggio", "minModules": 10, "models": ["M452M"], "selectors": {".rc-arp-roll": 8}}
   ],
-  "rust": {"manifest": "Generators/rust/Cargo.toml"},
+  "rust": {"manifest": "SUB MODULE - Generators/rust/Cargo.toml"},
   "api": [
     {"path": "/api/bitbuddy", "keys": ["active", "config"]},
     {"path": "/api/bitspitters", "keys": ["sizes", "spitters"]},
