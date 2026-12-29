@@ -7,7 +7,7 @@
  *
  * Used by: index.ts (re-exports), the sources (the hooks), the views (GeneratorRouter).
  */
-import type { Pod33Config, BitBuddyConfig } from './sources/generator-configs';
+import type { Pod33Settings, BitBuddySettings } from './sources/generator-configs';
 
 /** The fields of the audio engine that the browser generators read and write. Why: the generators drive the host's engine. */
 export interface GeneratorEngine {
@@ -16,7 +16,7 @@ export interface GeneratorEngine {
   testType: string;
   testOsc: OscillatorNode | AudioBufferSourceNode | null;
   testGain: GainNode | null;
-  toneCalDb: number;
+  toneCalibrationDecibels: number;
   sweepTimer: any;
   onStatusChange: ((status: any) => void) | null;
   /** A live MXL (Media eXchange Layer) flow feed. A generator replaces it (they cannot mix). */
@@ -27,26 +27,26 @@ export interface GeneratorEngine {
 
 /** The router state that the generators' views change (in the XTM, the Web Router owns it). Why: the POD-33 and M452S state lives in the router. */
 export interface GeneratorRouter {
-  pod33Configuration: Pod33Config;
+  pod33Configuration: Pod33Settings;
   /** The four rear AES (Audio Engineering Society) outputs, each with its own frequency / level / channel (optional for older hosts). */
-  pod33Outputs?: Pick<Pod33Config, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>[];
+  pod33Outputs?: Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>[];
   /** The output that plays. */
   pod33Out?: number;
-  setPod33Output?(outputIndex: number, patch: Partial<Pick<Pod33Config, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>>): void;
+  setPod33Output?(outputIndex: number, patch: Partial<Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>>): void;
   /** Plays output `outputIndex`: the POD-33 sends it, and the POD-33 runs (optional for older hosts). */
   playPod33Output?(outputIndex: number): void;
   pod33Engaged: boolean;
   /** Each reference tone on or off by itself (optional for older hosts: then one reference tone plays at a time). */
   pod33On?: boolean[];
   setPod33Reference?(referenceIndex: number, on: boolean): void;
-  bitBuddyConfiguration: BitBuddyConfig;
+  bitBuddyConfiguration: BitBuddySettings;
   bitBuddyEngaged: boolean;
   readonly externalReferenceLocked: boolean;
   onChange(listener: (router: any) => void): () => void;
   setPod33(on: boolean): void;
-  setPod33Configuration(patch: Partial<Pod33Config>): void;
+  setPod33Configuration(patch: Partial<Pod33Settings>): void;
   setBitBuddy(on: boolean): void;
-  setBitBuddyConfiguration(patch: Partial<BitBuddyConfig>): void;
+  setBitBuddyConfiguration(patch: Partial<BitBuddySettings>): void;
   /** Loads the Bit Spitter's looped file (decoded PCM (pulse-code modulation)) into the host's players. */
   setBitBuddyFile?(name: string, leftSamples: Float32Array, rightSamples: Float32Array, rate: number): Promise<boolean>;
 }

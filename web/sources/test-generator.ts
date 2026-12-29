@@ -31,7 +31,7 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
   const audioContext = engine.ctx;
   if (!audioContext) return;
   engine.testGain = audioContext.createGain();
-  const gainValue = isCalTone(type) ? Math.pow(10, engine.toneCalDb / 20) : (type === 'pink' ? 0.35 : 0.5);
+  const gainValue = isCalTone(type) ? Math.pow(10, engine.toneCalibrationDecibels / 20) : (type === 'pink' ? 0.35 : 0.5);
   engine.testGain.gain.value = gainValue;
 
   if (isCalTone(type)) {
@@ -52,7 +52,7 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
  * Why: the host's tone calibration setting changes the level of a tone that plays.
  */
 export function setToneCalibration(engine: GeneratorEngine, calibrationDecibels: number): void {
-  engine.toneCalDb = calibrationDecibels;
+  engine.toneCalibrationDecibels = calibrationDecibels;
   if (engine.testGain && engine.ctx && isCalTone(engine.testType)) {
     const linearGain = Math.pow(10, calibrationDecibels / 20);
     try {

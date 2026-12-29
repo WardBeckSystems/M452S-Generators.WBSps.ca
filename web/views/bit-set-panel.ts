@@ -19,7 +19,7 @@
 
 import type { GeneratorRouter } from '../host';
 import { setSpitterFile } from '../sources/bitbuddy-generator';
-import type { BitBuddyConfig } from '../sources/generator-configs';
+import type { BitBuddySettings } from '../sources/generator-configs';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
@@ -50,9 +50,9 @@ const EXTRAS: Group[] = [
 ];
 
 /** Gives the state of channel B, as the Tap names it (ch_b). Why: the ring, the API (Application Programming Interface) card and the payload. */
-const secondChannelState = (settings: BitBuddyConfig): string => (settings.bOff ? 'off' : settings.invert ? (settings.cycle ? 'cycle_invert' : 'invert') : settings.cycle ? 'cycle' : 'on');
+const secondChannelState = (settings: BitBuddySettings): string => (settings.bOff ? 'off' : settings.invert ? (settings.cycle ? 'cycle_invert' : 'invert') : settings.cycle ? 'cycle' : 'on');
 /** Gives, for each group attribute, the keys that light for the settings `b`. Why: the paint and the API card share it. */
-const LIT: Record<string, (value: string, settings: BitBuddyConfig) => boolean> = {
+const LIT: Record<string, (value: string, settings: BitBuddySettings) => boolean> = {
   'bs-lvl': (value, settings) => (value === 'off' ? settings.level === null : +value === settings.level),
   'bs-tone': (value, settings) => +value === settings.tone,
   'bs-rate': (value, settings) => (value === 'ext' ? settings.ext : !settings.ext && +value === settings.sampleRate),
@@ -69,7 +69,7 @@ const FIELD: Record<string, string> = {
   'abb-pat': 'pattern', 'bs-fault': 'fault', 'abb-pro': 'pro_mode', 'abb-data': 'audio_data',
 };
 /** Gives the Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). Why: the API card shows it. */
-const payload = (settings: BitBuddyConfig, externalLocked: boolean) => ({
+const payload = (settings: BitBuddySettings, externalLocked: boolean) => ({
   active: true, pattern: settings.pattern, pro_mode: settings.proMode, audio_data: settings.audioData === 'audio', sample_rate: settings.sampleRate,
   level_db: settings.level, tone_hz: settings.tone, ext: settings.ext, ch_b: secondChannelState(settings),
   validity: settings.invalid, fault: settings.fault ?? 'clean', ext_locked: externalLocked,
@@ -163,9 +163,9 @@ export class BitSetPanel {
   }
 
   /** Gives what a key does: the power key switches the unit; each other key changes the settings. Why: the click and the API card. */
-  private change(button: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
+  private change(button: HTMLElement): { power: boolean } | { patch: Partial<BitBuddySettings> } | null {
     const router = this.router, settings = router.bitBuddyConfiguration, keyData = button.dataset;
-    const patch = (settingsPatch: Partial<BitBuddyConfig>) => ({ patch: settingsPatch });
+    const patch = (settingsPatch: Partial<BitBuddySettings>) => ({ patch: settingsPatch });
     if (button.id === 'btnToggleBitSpitter') return { power: !router.bitBuddyEngaged };
     if (keyData.bsLvl !== undefined) return patch({ level: keyData.bsLvl === 'off' ? null : (+keyData.bsLvl as 0 | -12 | -20) });
     if (keyData.bsTone !== undefined) return patch({ tone: +keyData.bsTone as 1000 | 400 });

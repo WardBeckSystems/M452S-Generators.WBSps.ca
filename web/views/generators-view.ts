@@ -22,7 +22,7 @@ import { BitSetPanel } from './bit-set-panel';
 import { BitSpitterSetPanel } from './bit-spitter-set-panel';
 import { BitSpitterBatchPanel } from './bit-spitter-batch-panel';
 import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
-import type { Pod33Config } from '../sources/generator-configs';
+import type { Pod33Settings } from '../sources/generator-configs';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { chinClick, chinHtml } from '../../../src/modules/masking-tape';
@@ -106,14 +106,14 @@ export class GeneratorsView {
     const referenceText = keyData.irMod?.match(/^POD(\d)$/)?.[1];
     if (referenceText === undefined) return null;
     const router = this.router, referenceIndex = +referenceText, on = this.isReferenceOn(referenceIndex);
-    const settings: Pod33Config = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
-    const tone = (settings: Pod33Config, restart: boolean) => ({ freq: settings.freq, freq_r: settings.freqR ?? null, level_db: settings.levelDb, channel: settings.channelMode,
+    const settings: Pod33Settings = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+    const tone = (settings: Pod33Settings, restart: boolean) => ({ freq: settings.freq, freq_r: settings.freqR ?? null, level_db: settings.levelDb, channel: settings.channelMode,
       beep_hz: settings.beep ?? 0, beep_left: !!settings.beepLeft, pps: settings.pps ?? 0, restart });
     const module = `POD-33 Reference Tone · REF ${referenceIndex + 1}`;
     const does = 'Four reference tones to line up to the loudness standards, each its own generator on the Audio Tap (wbs-flow-ref-tone, -2, -3, -4)';
     const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
     const key = keyData.irKey ?? '', knob = POD_KNOBS.find((candidate) => candidate.key === key);
-    let control: string, value: string, range: string, patch: Partial<Pod33Config>;
+    let control: string, value: string, range: string, patch: Partial<Pod33Settings>;
     if (knob) [control, value, range, patch] = [knob.label, knob.legends[knob.positionOf(settings)], `${knob.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
     else if (key === 'lonly') [control, value, range, patch] = ['L ONLY', settings.beepLeft ? 'left beeps' : 'both', 'true | false', { beepLeft: !settings.beepLeft }];
     else return null;
@@ -489,7 +489,7 @@ ${this.arpeggio.html()}
   private turnPod(knobElement: HTMLElement, position: number): void {
     const router = this.router, referenceIndex = +knobElement.dataset.irMod!.slice(3), knob = POD_KNOBS.find((candidate) => candidate.key === knobElement.dataset.irKey);
     if (!knob) return;
-    const settings: Pod33Config = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+    const settings: Pod33Settings = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const clampedPosition = Math.max(0, Math.min(knob.legends.length - 1, Math.round(position)));
     if (clampedPosition === knob.positionOf(settings)) return;
     const patch = knob.set(clampedPosition, settings);
@@ -546,7 +546,7 @@ ${this.arpeggio.html()}
     // Each reference tone's knobs and L ONLY key from its own settings.
     root.querySelectorAll<HTMLElement>('[data-pod-row]').forEach((row) => {
       const referenceIndex = +row.dataset.podRow!;
-      const settings: Pod33Config = { ...pod33Settings, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
+      const settings: Pod33Settings = { ...pod33Settings, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
       row.classList.toggle('playing', this.isReferenceOn(referenceIndex));
       POD_KNOBS.forEach((knob) => {
         const knobElement = row.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${knob.key}"]`);

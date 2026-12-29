@@ -17,10 +17,10 @@
 import type { GeneratorEngine } from '../host';
 import { hooks } from '../host';
 import { whenRunning } from './when-running';
-import { DEFAULT_POD33_CONFIG, type Pod33Config } from './generator-configs';
+import { DEFAULT_POD33_SETTINGS, type Pod33Settings } from './generator-configs';
 import { updateGeneratorEngineStatus } from './generator-status';
 
-export { DEFAULT_POD33_CONFIG, DEFAULT_BITBUDDY_CONFIG, type Pod33Config, type BitBuddyConfig } from './generator-configs';
+export { DEFAULT_POD33_SETTINGS, DEFAULT_BITBUDDY_SETTINGS, type Pod33Settings, type BitBuddySettings } from './generator-configs';
 export { setSpitterFile, startBitBuddyGenerator, stopBitBuddyGenerator } from './bitbuddy-generator';
 
 /**
@@ -29,7 +29,7 @@ export { setSpitterFile, startBitBuddyGenerator, stopBitBuddyGenerator } from '.
  * Why: the Web Router starts the POD-33 when a reference tone plays. Before the first click, the start waits until the
  * AudioContext runs (when-running.ts).
  */
-export function startPod33Generator(engine: GeneratorEngine, pod33Settings: Pod33Config = DEFAULT_POD33_CONFIG): void {
+export function startPod33Generator(engine: GeneratorEngine, pod33Settings: Pod33Settings = DEFAULT_POD33_SETTINGS): void {
   hooks.resumeAudio(engine.ctx);
   if (whenRunning(engine, 'pod33', () => startPod33Generator(engine, pod33Settings))) return;
   const bus = hooks.ensureAudioGraph(engine);
