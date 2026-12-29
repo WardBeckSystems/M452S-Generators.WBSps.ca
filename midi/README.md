@@ -19,4 +19,19 @@ Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, State.
 
 | Parameter | Kind |
 |---|---|
-| none published | |
+| `mxl/arpeggio/active` | bool |
+| `mxl/arpeggio/base_note` | number |
+| `mxl/arpeggio/tempo` | number |
+| `mxl/bitspitter/N/active` | bool |
+| `mxl/bitspitter/4-88k2/active` | bool |
+| `mxl/bitspitter/4-96k/active` | bool |
+| `mxl/bitspitter/8-44k1/active` | bool |
+| `mxl/ot157/frequency` | number |
+| `mxl/ot157/level` | number |
+| `mxl/ot157/on` | bool |
+| `mxl/shepard/down/active` | bool |
+| `mxl/shepard/down/level` | number |
+| `mxl/shepard/down/octave_time` | number |
+| `mxl/shepard/up/active` | bool |
+| `mxl/shepard/up/level` | number |
+| `mxl/shepard/up/octave_time` | number |
