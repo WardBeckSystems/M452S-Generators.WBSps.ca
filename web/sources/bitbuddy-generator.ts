@@ -13,7 +13,7 @@ import type { GeneratorEngine } from '../host';
 import { hooks } from '../host';
 import { whenRunning } from './when-running';
 import { SpitterSynthesizer } from './spitter-synth';
-import { DEFAULT_BITBUDDY_CONFIG, type BitBuddyConfig } from './generator-configs';
+import { DEFAULT_BITBUDDY_SETTINGS, type BitBuddySettings } from './generator-configs';
 import { updateGeneratorEngineStatus } from './generator-status';
 
 /** The looped file that the Bit Spitter plays (pattern 'file'), decoded by the page. Why: the XTM `EXTRAS` `SOURCE` WAV (Waveform Audio File Format) / MP3. */
@@ -28,7 +28,7 @@ export function setSpitterFile(file: { left: Float32Array; right: Float32Array; 
  * Why: the Web Router starts the Bit Spitter when the M452S goes on. Before the first click, the start waits until the
  * AudioContext runs (when-running.ts).
  */
-export function startBitBuddyGenerator(engine: GeneratorEngine, bitBuddySettings: BitBuddyConfig = DEFAULT_BITBUDDY_CONFIG): void {
+export function startBitBuddyGenerator(engine: GeneratorEngine, bitBuddySettings: BitBuddySettings = DEFAULT_BITBUDDY_SETTINGS): void {
   hooks.resumeAudio(engine.ctx);
   if (whenRunning(engine, 'bitbuddy', () => startBitBuddyGenerator(engine, bitBuddySettings))) return;
   const bus = hooks.ensureAudioGraph(engine);

@@ -8,7 +8,7 @@
  */
 
 import type { GeneratorEngine } from '../host';
-import { DEFAULT_POD33_CONFIG, DEFAULT_BITBUDDY_CONFIG } from './generator-configs';
+import { DEFAULT_POD33_SETTINGS, DEFAULT_BITBUDDY_SETTINGS } from './generator-configs';
 
 /**
  * Tells the engine's status listener what plays now: the POD-33, the Bit Spitter, or both.
@@ -27,14 +27,14 @@ export function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
     });
   } else if (hasPod33) {
     engine.sourceType = 'test';
-    const pod33Settings = (engine as any).pod33Node?.config || DEFAULT_POD33_CONFIG;
+    const pod33Settings = (engine as any).pod33Node?.config || DEFAULT_POD33_SETTINGS;
     engine.onStatusChange?.({
       type: 'test',
       label: `POD-33 Tone (${pod33Settings.freq}Hz @ ${pod33Settings.levelDb}dBFS ${pod33Settings.channelMode.toUpperCase()})`
     });
   } else if (hasBitBuddy) {
     engine.sourceType = 'test';
-    const bitBuddySettings = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_CONFIG;
+    const bitBuddySettings = (engine as any).bitBuddyNode?.config || DEFAULT_BITBUDDY_SETTINGS;
     engine.onStatusChange?.({
       type: 'test',
       label: `M452S Bit Spitter (${bitBuddySettings.pattern.toUpperCase()} · ${bitBuddySettings.proMode ? 'PRO' : 'CONS'})`

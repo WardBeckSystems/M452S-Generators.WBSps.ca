@@ -7,7 +7,7 @@
  * Used by: views/generators-view.ts.
  */
 
-import type { Pod33Config } from '../sources/generator-configs';
+import type { Pod33Settings } from '../sources/generator-configs';
 import { tapeStore } from '../../../src/modules/masking-tape';
 import type { Panel, PanelKnob } from '../../../src/modules/insert-rack';
 
@@ -17,7 +17,7 @@ import type { Panel, PanelKnob } from '../../../src/modules/insert-rack';
    M464's CUT switches. The L ONLY key is on a wire to its lamp, as the M464's IN rows. The settings are positions on
    the knobs; POD_KNOBS changes a position into the reference tone's settings and back. */
 /** The settings of one reference tone. Why: a short name for the knob functions. */
-export type PodSettings = Pod33Config;
+export type PodSettings = Pod33Settings;
 /** One rotary switch of the reference tone panel: its legends, its place, and the change between a position and the settings. Why: POD_KNOBS. */
 export interface PodKnob { key: string; label: string; legends: string[]; at: [number, number]; diameter: number; cap: PanelKnob['cap']; small?: boolean;
   /** The position of a reference tone's settings. */ positionOf: (settings: PodSettings) => number; /** The settings that a position sets. */ set: (position: number, settings: PodSettings) => Partial<PodSettings> }

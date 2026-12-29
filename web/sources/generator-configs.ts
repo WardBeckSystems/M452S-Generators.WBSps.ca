@@ -1,7 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The settings of the two browser generators: the POD-33 reference tone (`Pod33Config`) and the M452S Bit Spitter
- * (`BitBuddyConfig`), with their defaults.
+ * The settings of the two browser generators: the POD-33 reference tone (`Pod33Settings`) and the M452S Bit Spitter
+ * (`BitBuddySettings`), with their defaults.
  *
  * Why a separate file: the host (host.ts), both generators and the status line use these shapes. A file of its own
  * keeps the generators free of import loops.
@@ -11,7 +11,7 @@
  */
 
 /** The settings of one POD-33 reference tone. Why: the Web Router keeps them, and the generator plays them. */
-export interface Pod33Config {
+export interface Pod33Settings {
   freq: number;            // 100, 400, 1000, 0 (silence).
   /** Split tone: the right channel's own frequency (for example 1 kHz left / 4 kHz right); null = same as left. */
   freqR?: number | null;
@@ -27,7 +27,7 @@ export interface Pod33Config {
 }
 
 /** The settings of the M452S Bit Spitter (and its XTM (Ward-Beck XTM console) `EXTRAS`). Why: the Web Router keeps them, and the generator plays them. */
-export interface BitBuddyConfig {
+export interface BitBuddySettings {
   /** Source: tone, noise, test patterns or a looped WAV (Waveform Audio File Format) / MP3 file. */
   pattern: 'sweep' | 'sweepdown' | 'sweeplin' | 'tone' | 'pink' | 'white' | 'brown' | 'walk1s' | 'prbs' | 'minmax' | 'file';
   sampleRate: 48000 | 44100 | 32000 | 96000;
@@ -48,7 +48,7 @@ export interface BitBuddyConfig {
 }
 
 /** The POD-33 at the start: 1 kHz at −18 dBFS, stereo. Why: a reference tone that the host has not set. */
-export const DEFAULT_POD33_CONFIG: Pod33Config = {
+export const DEFAULT_POD33_SETTINGS: Pod33Settings = {
   freq: 1000,
   levelDb: -18, // Ward-Beck EBU (European Broadcasting Union) standard 0 VU (Volume Unit) calibration.
   refClock: 'int48',
@@ -56,7 +56,7 @@ export const DEFAULT_POD33_CONFIG: Pod33Config = {
 };
 
 /** The Bit Spitter at the start: sweep at −20 dBFS, 48 kHz, professional, clean. Why: the settings before the first change. */
-export const DEFAULT_BITBUDDY_CONFIG: BitBuddyConfig = {
+export const DEFAULT_BITBUDDY_SETTINGS: BitBuddySettings = {
   pattern: 'sweep',
   sampleRate: 48000,
   proMode: true,
