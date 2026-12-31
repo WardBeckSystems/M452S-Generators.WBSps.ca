@@ -11,6 +11,7 @@
 //! - spitter8.rs: the Bit Spitter banks (1, 2, 4, 8, 16 channels).
 //! - arpeggio.rs (and arpeggio/): the 8-channel arpeggio song and its synthesizer.
 //! - multichannel.rs: the 8-channel test signals (channel ID, diagonal).
+//! - identity.rs: the tones that say which channel they are (the stereo patterns of the POD-33, the surround signals of the POD-33S).
 //! - nrc.rs: the NRC (National Research Council Canada time service) time signal (pips, ten seconds of silence, the tone on the mark).
 //! - ltc.rs (and ltc/): SMPTE (Society of Motion Picture and Television Engineers) ST 12-1 LTC (Linear Timecode), generator and reader.
 //!
@@ -21,6 +22,7 @@ pub mod spitter8;
 pub mod arpeggio;
 pub mod multichannel;
 pub mod shepard;
+pub mod identity;
 pub mod ltc;
 pub mod nrc;
 mod grains;
