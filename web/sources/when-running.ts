@@ -15,7 +15,7 @@ import type { GeneratorEngine } from '../host';
  * last request for each `key` wins.
  */
 export function whenRunning(engine: GeneratorEngine, key: string, start: () => void): boolean {
-  const audioContext = engine.ctx;
+  const audioContext = engine.audioContext;
   if (!audioContext || audioContext.state === 'running') return false;
   const pending = ((engine as any)._pendingGen ??= {}) as Record<string, () => void>;
   const first = !Object.keys(pending).length;

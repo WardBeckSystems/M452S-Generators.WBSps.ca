@@ -8,10 +8,10 @@
  * Used by: views/bit-set-panel.ts, views/bit-spitter-set-panel.ts (re-exports them).
  */
 
-import type { StepOpt } from '../../../src/views/xtm/lib/dot-step';
+import type { StepOption } from '../../../src/views/xtm/lib/dot-step';
 
 /** The SOURCE ring (dot-step.ts): two rows on the screen, what it is and what kind. Why: the XTM EXTRAS and the SET pairs. */
-export const SOURCES: readonly StepOpt[] = [
+export const SOURCES: readonly StepOption[] = [
   ['sweep', 'Sweep up', 'Ascending: 20 Hz → 20 kHz', ['SWEEP UP', '20-20K']], ['sweepdown', 'Sweep down', 'Descending: 20 kHz → 20 Hz', ['SWEEP DN', '20K-20']],
   ['sweeplin', 'Sweep linear', 'Linear: 20 Hz → 20 kHz, the same hertz each second', ['SWEEP LIN', '20-20K']],
   ['tone', 'Tone', undefined, ['TONE', 'SINE']],
@@ -19,7 +19,7 @@ export const SOURCES: readonly StepOpt[] = [
   ['walk1s', 'Walking 1s', undefined, ['WALKING', '1S']], ['prbs', 'PRBS-15', undefined, ['PRBS-15', 'PATTERN']], ['minmax', 'Min/Max', undefined, ['MIN/MAX', 'PATTERN']],
 ];
 /** The LINE FAULT ring: two rows on the screen, what it is and what it does. Why: the XTM EXTRAS and the SET pairs. */
-export const FAULTS: readonly StepOpt[] = [
+export const FAULTS: readonly StepOption[] = [
   ['clean', 'Clean', undefined, ['CLEAN', 'LINE']], ['noise', 'Noise', 'Hiss on the line and the odd bit error', ['NOISE', 'HISS']],
   ['badeq', 'Bad EQ', 'Long cable, no equaliser', ['BAD EQ', 'CABLE']], ['jitter', 'Jitter', 'A wandering clock', ['JITTER', 'CLOCK']],
   ['drop', 'Dropouts', 'The receiver loses lock and mutes', ['DROPOUTS', 'MUTES']], ['slip', 'Slips', 'A frame repeated now and then', ['SLIPS', 'FRAMES']],

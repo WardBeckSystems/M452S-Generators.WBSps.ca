@@ -22,14 +22,14 @@ import { setSpitterFile } from '../sources/bitbuddy-generator';
 import type { BitBuddySettings } from '../sources/generator-configs';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, type QuadGroup } from './quads';
-import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
+import { paintStep, stepHtml, stepScreenClick, type StepOption } from '../../../src/views/xtm/lib/dot-step';
 import { FAULTS, SOURCES } from './spitter-options';
 
 /** The longest file kept (seconds at 48 kHz). Why: a limit on the memory and on the upload to the Tap. */
 const LONGEST_FILE_SECONDS = 120;
 
 /** One key of a group: [value, label, title?, screen rows?]. Why: a short name. */
-type KeyOption = StepOpt;
+type KeyOption = StepOption;
 /** A group of keys on the face: its title, its data attribute and its keys. Why: PANEL and EXTRAS. */
 interface Group { title: string; attr: string; opts: readonly KeyOption[] }
 

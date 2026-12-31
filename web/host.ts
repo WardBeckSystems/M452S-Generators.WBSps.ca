@@ -11,7 +11,7 @@ import type { Pod33Settings, BitBuddySettings } from './sources/generator-config
 
 /** The fields of the audio engine that the browser generators read and write. Why: the generators drive the host's engine. */
 export interface GeneratorEngine {
-  ctx: AudioContext | null;
+  audioContext: AudioContext | null;
   sourceType: string;
   testType: string;
   testOsc: OscillatorNode | AudioBufferSourceNode | null;

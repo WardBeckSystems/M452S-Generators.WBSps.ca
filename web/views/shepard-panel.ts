@@ -53,17 +53,17 @@ const KNOBS: Record<string, { legends: string[]; positionOf(setting: ShepardSett
 /** Gives the panel item of a knob. */
 const knob = (key: string, label: string, verticalPosition: number, cap: PanelKnob['cap']): PanelKnob => {
   const { legends } = KNOBS[key];
-  return { kind: 'knob', key, label, at: [26.77, verticalPosition], d: 17, cap, min: 0, max: legends.length - 1, step: 1, ticks: legends.length,
+  return { kind: 'knob', key, label, at: [26.77, verticalPosition], diameter: 17, cap, minimum: 0, maximum: legends.length - 1, step: 1, ticks: legends.length,
     fmt: (position) => legends[Math.round(position)] ?? '', scale: legends.map((legend, position) => [position, legend] as [number, string]) };
 };
 /** The panel below the bars. The width is the reference tone panel's, so the letters have one size in the rack. */
 const PANEL: Panel = {
-  w: 53.54, top: 116, bottom: 24,
+  width: 53.54, top: 116, bottom: 24,
   items: [
     knob('speed', 'SPEED (seconds for one octave)', 96, 'orange'),
-    { kind: 'text', at: [26.77, 76], s: 'SEC / OCTAVE', size: 2.3 },
+    { kind: 'text', at: [26.77, 76], text: 'SEC / OCTAVE', size: 2.3 },
     knob('lvl', 'LEVEL of the loudest voice (dBFS), OFF stops the tone', 51, 'red'),
-    { kind: 'text', at: [26.77, 31], s: 'LEVEL (dBFS)', size: 2.3 },
+    { kind: 'text', at: [26.77, 31], text: 'LEVEL (dBFS)', size: 2.3 },
   ],
 };
 

@@ -47,29 +47,29 @@ export const POD_KNOBS: PodKnob[] = [
 ];
 /** Gives the panel item of a reference tone knob. Why: panelHtml draws PanelKnob items. */
 const knobOf = (podKnob: PodKnob): PanelKnob => ({
-  kind: 'knob', key: podKnob.key, label: podKnob.label, at: podKnob.at, d: podKnob.diameter, cap: podKnob.cap, small: podKnob.small, min: 0, max: podKnob.legends.length - 1, step: 1,
+  kind: 'knob', key: podKnob.key, label: podKnob.label, at: podKnob.at, diameter: podKnob.diameter, cap: podKnob.cap, small: podKnob.small, minimum: 0, maximum: podKnob.legends.length - 1, step: 1,
   ticks: podKnob.legends.length, fmt: (position) => podKnob.legends[Math.round(position)] ?? '', scale: podKnob.legends.map((legend, position) => [position, legend] as [number, string]),
 });
 /** The height of the L ONLY row on the panel (millimetres). Why: the key, its wire, its lamp and its name are on one row. */
 const LEFT_ONLY_ROW = 43;
 /** The reference tone panel's layout (the M464's style). Why: panelHtml draws it in each reference tone module. */
 export const POD_PANEL: Panel = {
-  w: 53.54, top: 178, bottom: 34,
+  width: 53.54, top: 178, bottom: 34,
   items: [
     // The meter on top (the module's), then LEVEL, FREQUENCY, CHANNEL / BEEP, L ONLY (user, 2026-12-08).
     ...POD_KNOBS.map(knobOf),
-    { kind: 'text', at: [26.77, 144.4], s: 'LEVEL (dBFS)', size: 2.3 },
-    { kind: 'text', at: [26.77, 132], s: 'FREQUENCY Hz', size: 2.3 },
-    { kind: 'text', at: [14, 106.6], s: 'L', size: 2.3 },
-    { kind: 'text', at: [39.54, 106.6], s: 'R', size: 2.3 },
+    { kind: 'text', at: [26.77, 144.4], text: 'LEVEL (dBFS)', size: 2.3 },
+    { kind: 'text', at: [26.77, 132], text: 'FREQUENCY Hz', size: 2.3 },
+    { kind: 'text', at: [14, 106.6], text: 'L', size: 2.3 },
+    { kind: 'text', at: [39.54, 106.6], text: 'R', size: 2.3 },
     // A small scope between FREQUENCY and CHANNEL / BEEP: the reference tone's own signal (user, 2026-12-08).
-    { kind: 'html', key: 'scope', at: [26.77, 90.5], w: 47 },
-    { kind: 'text', at: [14, 78], s: 'CHANNEL', size: 2.3 },
-    { kind: 'text', at: [39.54, 78], s: 'BEEP', size: 2.3 },
+    { kind: 'html', key: 'scope', at: [26.77, 90.5], width: 47 },
+    { kind: 'text', at: [14, 78], text: 'CHANNEL', size: 2.3 },
+    { kind: 'text', at: [39.54, 78], text: 'BEEP', size: 2.3 },
     // L ONLY below BEEP (user, 2026-12-08: "this button should be below the beep button"), its lamp and name on its left.
     { kind: 'wire', from: [27, LEFT_ONLY_ROW], to: [39.54, LEFT_ONLY_ROW] },
-    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [39.54, LEFT_ONLY_ROW], d: 8.4, colour: 'black' },
-    { kind: 'text', at: [14, LEFT_ONLY_ROW], s: 'L ONLY', size: 2.3 },
+    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [39.54, LEFT_ONLY_ROW], diameter: 8.4, colour: 'black' },
+    { kind: 'text', at: [14, LEFT_ONLY_ROW], text: 'L ONLY', size: 2.3 },
     { kind: 'led', label: 'BEEP L ONLY', at: [27, LEFT_ONLY_ROW], colour: 'red', when: ['lonly'] },
   ],
 };

@@ -30,10 +30,10 @@ export { setSpitterFile, startBitBuddyGenerator, stopBitBuddyGenerator } from '.
  * AudioContext runs (when-running.ts).
  */
 export function startPod33Generator(engine: GeneratorEngine, pod33Settings: Pod33Settings = DEFAULT_POD33_SETTINGS): void {
-  hooks.resumeAudio(engine.ctx);
+  hooks.resumeAudio(engine.audioContext);
   if (whenRunning(engine, 'pod33', () => startPod33Generator(engine, pod33Settings))) return;
   const bus = hooks.ensureAudioGraph(engine);
-  const audioContext = engine.ctx;
+  const audioContext = engine.audioContext;
   if (!audioContext || !bus) return;
 
   // Stop the POD-33 node that plays. Do not stop the Bit Buddy.

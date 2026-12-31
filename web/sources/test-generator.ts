@@ -22,13 +22,13 @@ const isCalTone = (type: string): boolean => type === 'sine1k' || type === 'sine
  * Why: the host's test source. Before the first click, the start waits until the AudioContext runs (when-running.ts).
  */
 export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): void {
-  hooks.resumeAudio(engine.ctx);
+  hooks.resumeAudio(engine.audioContext);
   if (whenRunning(engine, 'test', () => startTestGenerator(engine, type))) return;
   engine.stopCurrentSource();
   engine.sourceType = 'test';
   engine.testType = type;
 
-  const audioContext = engine.ctx;
+  const audioContext = engine.audioContext;
   if (!audioContext) return;
   engine.testGain = audioContext.createGain();
   const gainValue = isCalTone(type) ? Math.pow(10, engine.toneCalibrationDecibels / 20) : (type === 'pink' ? 0.35 : 0.5);
@@ -53,11 +53,11 @@ export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): vo
  */
 export function setToneCalibration(engine: GeneratorEngine, calibrationDecibels: number): void {
   engine.toneCalibrationDecibels = calibrationDecibels;
-  if (engine.testGain && engine.ctx && isCalTone(engine.testType)) {
+  if (engine.testGain && engine.audioContext && isCalTone(engine.testType)) {
     const linearGain = Math.pow(10, calibrationDecibels / 20);
     try {
-      engine.testGain.gain.cancelScheduledValues(engine.ctx.currentTime);
-      engine.testGain.gain.linearRampToValueAtTime(linearGain, engine.ctx.currentTime + 0.05);
+      engine.testGain.gain.cancelScheduledValues(engine.audioContext.currentTime);
+      engine.testGain.gain.linearRampToValueAtTime(linearGain, engine.audioContext.currentTime + 0.05);
     } catch (_) {
       engine.testGain.gain.value = linearGain;
     }

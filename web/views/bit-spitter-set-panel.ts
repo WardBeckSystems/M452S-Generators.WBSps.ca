@@ -18,7 +18,7 @@
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
 import { quads, spitterMeter, type QuadGroup } from './quads';
-import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
+import { paintStep, stepHtml, stepScreenClick, type StepOption } from '../../../src/views/xtm/lib/dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery } from '../../../src/modules/visible-loop';
 import { tapBase } from '../../../src/core/tap-base';
@@ -53,7 +53,7 @@ interface Flow { active: boolean; pairs: Spitter8Pair[] }
 interface Transmitter { running: boolean; quality: Quality; multicast_ip?: string; impairments?: Record<string, number>; error?: string | null }
 
 /** One key: [value, label, title?, screen rows?]. Why: a short name. */
-type KeyOption = StepOpt;
+type KeyOption = StepOption;
 /** One group of a pair module: its title, the pair field that it sets, its states, and whether its screen has two rows. Why: PAIR_GROUPS. */
 interface PairGroup { title: string; key: keyof Spitter8Pair; opts: readonly KeyOption[]; two?: boolean }
 
