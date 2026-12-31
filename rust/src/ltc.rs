@@ -19,16 +19,17 @@
 //! (0011 1111 1111 1101).
 //!
 //! Above 30 fps, the frame field (two bits of tens: 0 … 39) cannot hold the frame. Thus the word counts frame groups,
-//! as ST 12-1 does for 50 / 60 fps:
+//! one word for each frame. This is our own form: ST 12-1 §12 counts frame pairs at 50 / 60 fps too, but sends one
+//! word for each pair (at half the frame rate), so a reader of ST 12-1 reads each of our labels twice:
 //! - At 59.94 / 60: the frame pair (0 … 29), with bit 27 set on the second frame of the pair.
 //! - At 100 (four 25 fps frames for each label, the same idea): the frame quad (0 … 24), with the frame in the quad in
 //!   bits 27 (1) and 43 (2).
 //!
 //! Biphase mark: each bit cell starts with a transition; a 1 has a second transition at the half. With the phase
 //! correction, each word starts at the same level. Thus the level of a sample is the parity of the transitions before
-//! it in its word. Each output sample is the mean of 8 sub-samples across its interval (a box filter). The edges thus
-//! have a slope over one sample, about 21 microseconds at 48 kilohertz, in ST 12-1's 25 ± 5 microseconds rise time. The level is
-//! half scale (−6 dBFS).
+//! it in its word. Each output sample is the mean of the square wave over 50 microseconds around its instant (a box
+//! filter). An edge is thus a ramp whose half-amplitude point is at the edge, with ST 12-1's rise time of
+//! 40 ± 10 microseconds between 10 % and 90 %, at each sample rate. The level is half scale (−6 dBFS).
 
 mod decode;
 pub use decode::{rate_of, Decoder, Word};
@@ -86,8 +87,9 @@ pub const RATES: [Rate; 7] = [
 pub const DAY_S: u64 = 86_400;
 /// The output level: half scale, −6 dBFS. Why: each generator uses one fixed level, and the tests check it.
 pub const LEVEL: f64 = 0.5;
-/// The sub-samples for each output sample. Why: the box filter that gives the edges their rise time.
-const SUB_SAMPLES: u64 = 8;
+/// The width of each edge, as a part of one second (1 / 20000 s = 50 microseconds, 40 microseconds from 10 % to 90 %).
+/// Why: ST 12-1 §9.6.1 gives the rise time of the code.
+const EDGES_EACH_SECOND: i128 = 20_000;
 
 /// A timecode label: hours, minutes, seconds, frames (the field names `h`, `m`, `s`, `f` are kept: the timecode
 /// modules build and read them). Why: the words carry it, and the reader gives it back.
@@ -279,42 +281,51 @@ impl Ltc {
         }
     }
 
-    /// Gives the level (±LEVEL) at sub-sample position `position` (units of 1 / (sample_rate · SUB_SAMPLES) seconds
-    /// since midnight).
-    ///
-    /// Why: `fill` takes the mean of SUB_SAMPLES levels for each sample.
-    fn level(&mut self, position: u64) -> f64 {
-        // The bit cells since midnight = position · frames per second · 80 / (sample_rate · SUB_SAMPLES), as an exact ratio.
-        let denominator = self.sample_rate * SUB_SAMPLES * self.rate.den;
-        let numerator = position as u128 * (self.rate.num * 80) as u128;
-        let cell = (numerator / denominator as u128) as u64;
-        let half = (numerator % denominator as u128) * 2 >= denominator as u128;
-        let (frame, bit) = (cell / 80, (cell % 80) as usize);
+    /// Gives the level of half bit cell `half_cell` since midnight (true: high), and whether it starts with a transition.
+    /// Why: `value` shapes the edge between this half cell and the one before it.
+    fn half_cell(&mut self, half_cell: u64) -> (bool, bool) {
+        let (frame, bit, second_half) = (half_cell / 160, (half_cell % 160 / 2) as usize, half_cell % 2 == 1);
         if frame != self.frame {
             self.build(frame);
         }
-        let high = self.starts[bit] ^ (half && self.bits[bit]);
-        if high { LEVEL } else { -LEVEL }
+        (self.starts[bit] ^ (second_half && self.bits[bit]), !second_half || self.bits[bit])
     }
 
-    /// Gives the mean of the SUB_SAMPLES levels in sample `day_sample` since midnight. Why: `fill` takes it at each
-    /// sample with an edge.
-    fn mean(&mut self, day_sample: u64) -> f64 {
-        let mut total = 0.0;
-        for sub_sample in 0..SUB_SAMPLES {
-            total += self.level(day_sample * SUB_SAMPLES + sub_sample);
+    /// Gives sample `day_sample` since midnight as half cells in an exact ratio: (numerator, denominator).
+    /// Why: `value` and `flat` place the sample between the edges without rounding.
+    fn position(&self, day_sample: u64) -> (i128, i128) {
+        (day_sample as i128 * (self.rate.num * 160) as i128, (self.sample_rate * self.rate.den) as i128)
+    }
+
+    /// Gives the value of sample `day_sample` since midnight: ±LEVEL, or a point on the ramp of the nearest edge.
+    /// Why: `fill` takes it at each sample with an edge.
+    fn value(&mut self, day_sample: u64) -> f64 {
+        let (numerator, denominator) = self.position(day_sample);
+        let edge = (2 * numerator + denominator) / (2 * denominator); // The nearest half cell boundary.
+        let (high, transition) = self.half_cell(edge as u64);
+        let level = if high { LEVEL } else { -LEVEL };
+        if !transition {
+            return level;
         }
-        total / SUB_SAMPLES as f64
+        // The distance from the edge, in edge widths: (numerator − edge · denominator) / (160 · fps · sample_rate) seconds.
+        let widths = ((numerator - edge * denominator) * EDGES_EACH_SECOND) as f64 / (self.sample_rate as i128 * (self.rate.num * 160) as i128) as f64;
+        level * (2.0 * widths).clamp(-1.0, 1.0)
     }
 
-    /// Gives the number of whole samples from sample `day_sample` to the next edge of a half bit cell (0: the edge is in
-    /// `day_sample`). Why: the level cannot change between two edges, so `fill` does not look at each sub-sample.
+    /// Gives the number of samples from sample `day_sample` that are all before the ramp of the next edge (0: the sample
+    /// is on a ramp, or past it). Why: the value cannot change between two ramps, so `fill` does not work out each sample.
     fn flat(&self, day_sample: u64) -> u64 {
-        // The half cells since midnight = position · frames per second · 160 / (sample_rate · SUB_SAMPLES), as in `level`.
-        let (denominator, numerator) = ((self.sample_rate * SUB_SAMPLES * self.rate.den) as u128, (self.rate.num * 160) as u128);
-        let position = (day_sample * SUB_SAMPLES) as u128;
-        let edge = ((position * numerator / denominator + 1) * denominator).div_ceil(numerator);
-        ((edge - position) / SUB_SAMPLES as u128) as u64
+        let (numerator, denominator) = self.position(day_sample);
+        let next_edge = numerator / denominator + 1;
+        // The ramp starts half an edge width before the edge: in samples, the edge's own place less sample rate / 40000.
+        let samples_each_second = self.sample_rate as i128;
+        let ratio = (self.rate.num * 160) as i128;
+        let ramp_start = (next_edge * denominator * 2 * EDGES_EACH_SECOND - samples_each_second * ratio).div_euclid(ratio * 2 * EDGES_EACH_SECOND);
+        let previous_ramp_end = ((next_edge - 1) * denominator * 2 * EDGES_EACH_SECOND + samples_each_second * ratio).div_euclid(ratio * 2 * EDGES_EACH_SECOND);
+        if (day_sample as i128) <= previous_ramp_end {
+            return 0;
+        }
+        (ramp_start - day_sample as i128).max(0) as u64
     }
 
     /// Fills `out.len()` samples, from sample `day_sample` since midnight (it wraps at midnight).
@@ -328,7 +339,7 @@ impl Ltc {
         while written < out.len() {
             let sample = (day_sample + written as u64) % day;
             let run = self.flat(sample).min(day - sample).min((out.len() - written) as u64).max(1) as usize;
-            let value = self.mean(sample);
+            let value = self.value(sample);
             out[written..written + run].fill(value);
             written += run;
         }
@@ -366,7 +377,7 @@ mod tests {
         *RATES.iter().find(|rate| rate.key == key).unwrap()
     }
 
-    /// `fill` from edge to edge gives the same samples as the mean of each sample, to the bit, at each rate, in blocks of
+    /// `fill` from edge to edge gives the same samples as the value of each sample, to the bit, at each rate, in blocks of
     /// any size and over midnight (Ward-Beck-Audio-Tap#38).
     #[test]
     fn fill_is_the_mean_of_each_sample() {
@@ -378,7 +389,7 @@ mod tests {
                     let mut out = vec![9.0; sample_count];
                     filled.fill(start, &mut out);
                     for (offset, output) in out.iter().enumerate() {
-                        let want = reference.mean((start + offset as u64) % day);
+                        let want = reference.value((start + offset as u64) % day);
                         assert_eq!(output.to_bits(), want.to_bits(), "{} at {sample_rate} hertz, sample {start} + {offset}", rate.key);
                     }
                 }
@@ -442,10 +453,11 @@ mod tests {
             let got = decode(&samples, &rate, 48000.0);
             assert!(got.len() as f64 >= rate.fps() * 3.0 - 2.0, "{} {}", rate.key, got.len());
             assert!(got.iter().all(|text| text.len() == 11));
-            // integer rates: the first whole word after 13:59:58:00 is :01 (the one in progress at the start is cut);
-            // drop frame labels run on real frames, so not on the second
+            // integer rates: the first sample is the half-amplitude point of word :00's first edge, so the reader reads
+            // that word too, or only :01 while it still learns the rate; drop frame labels run on real frames, so not
+            // on the second
             if !rate.drop {
-                assert_eq!(got[0], "13:59:58:01", "{}", rate.key);
+                assert!(["13:59:58:00", "13:59:58:01"].contains(&got[0].as_str()), "{}: {}", rate.key, got[0]);
             }
             if rate.drop {
                 assert!(got.iter().any(|text| text == "14:00:00:00")); // a tenth minute keeps 00
@@ -480,6 +492,35 @@ mod tests {
                 assert_eq!(rate_of(highest_frame, last.drop), rate.name(), "{} @ {sample_rate}", rate.key);
                 assert!((decoder.fps() - rate.fps()).abs() < rate.fps() * 0.02, "{} @ {sample_rate}: frames a second {}", rate.key, decoder.fps());
             }
+        }
+    }
+
+    /// ST 12-1 §9.6.1: each edge takes 40 ± 10 microseconds from 10 % to 90 %, and passes half amplitude at its instant.
+    /// The samples are taken at 1 megahertz, one each microsecond.
+    #[test]
+    fn edges_have_the_rise_time_of_the_standard() {
+        for rate in RATES {
+            let mut generator = Ltc::new(rate, 1_000_000);
+            let mut samples = vec![0.0; 100_000];
+            generator.fill(3_600_000_000 - 1_000, &mut samples);
+            if !rate.drop {
+                assert_eq!(samples[1_000], 0.0, "{}: half amplitude at 01:00:00", rate.key);
+            }
+            let mut rise = None;
+            let mut edges = 0;
+            for (position, pair) in samples.windows(2).enumerate() {
+                if pair[0] <= -0.8 * LEVEL && pair[1] > -0.8 * LEVEL {
+                    rise = Some(position);
+                }
+                if pair[0] < 0.8 * LEVEL && pair[1] >= 0.8 * LEVEL {
+                    if let Some(started) = rise.take() {
+                        let microseconds = position - started;
+                        assert!((38..=42).contains(&microseconds), "{}: rise {microseconds} microseconds", rate.key);
+                        edges += 1;
+                    }
+                }
+            }
+            assert!(edges > 100, "{}: {edges} rising edges", rate.key);
         }
     }
 
