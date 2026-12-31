@@ -47,15 +47,19 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks"
       ],
       "parameters": [
         {
           "path": "mxl/arpeggio/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "mxl/arpeggio/base_note",
+          "group": "parameter",
           "kind": "number",
           "min": 12.0,
           "max": 79.0,
@@ -64,6 +68,7 @@
         },
         {
           "path": "mxl/arpeggio/tempo",
+          "group": "parameter",
           "kind": "number",
           "min": 20.0,
           "max": 300.0,
@@ -71,23 +76,306 @@
           "unit": "BPM"
         },
         {
+          "path": "mxl/arpeggio/track/N/level",
+          "group": "parameter",
+          "kind": "number",
+          "min": -60.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dBFS"
+        },
+        {
+          "path": "mxl/arpeggio/track/N/wave",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "sine",
+            "triangle",
+            "saw",
+            "square",
+            "pluck",
+            "kick",
+            "snare",
+            "hat_closed",
+            "hat_open"
+          ]
+        },
+        {
           "path": "mxl/bitspitter/N/active",
+          "group": "parameter",
           "kind": "bool"
+        },
+        {
+          "path": "mxl/bitspitter/N/pair/N/fault",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "clean",
+            "noise",
+            "badeq",
+            "jitter",
+            "drop",
+            "slip",
+            "biphase",
+            "noclock"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/N/pair/N/level",
+          "group": "parameter",
+          "kind": "number",
+          "min": -100.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dBFS"
+        },
+        {
+          "path": "mxl/bitspitter/N/pair/N/second_channel",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "same",
+            "cycle",
+            "invert",
+            "off"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/N/pair/N/source",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "sweep",
+            "sweepdown",
+            "tone",
+            "pink",
+            "white",
+            "brown",
+            "walk1s",
+            "prbs",
+            "minmax",
+            "sweeplin"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/N/pair/N/tone",
+          "group": "parameter",
+          "kind": "number",
+          "min": 10.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "unit": "Hz"
         },
         {
           "path": "mxl/bitspitter/4-88k2/active",
+          "group": "parameter",
           "kind": "bool"
+        },
+        {
+          "path": "mxl/bitspitter/4-88k2/pair/N/fault",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "clean",
+            "noise",
+            "badeq",
+            "jitter",
+            "drop",
+            "slip",
+            "biphase",
+            "noclock"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-88k2/pair/N/level",
+          "group": "parameter",
+          "kind": "number",
+          "min": -100.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dBFS"
+        },
+        {
+          "path": "mxl/bitspitter/4-88k2/pair/N/second_channel",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "same",
+            "cycle",
+            "invert",
+            "off"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-88k2/pair/N/source",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "sweep",
+            "sweepdown",
+            "tone",
+            "pink",
+            "white",
+            "brown",
+            "walk1s",
+            "prbs",
+            "minmax",
+            "sweeplin"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-88k2/pair/N/tone",
+          "group": "parameter",
+          "kind": "number",
+          "min": 10.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "unit": "Hz"
         },
         {
           "path": "mxl/bitspitter/4-96k/active",
+          "group": "parameter",
           "kind": "bool"
+        },
+        {
+          "path": "mxl/bitspitter/4-96k/pair/N/fault",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "clean",
+            "noise",
+            "badeq",
+            "jitter",
+            "drop",
+            "slip",
+            "biphase",
+            "noclock"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-96k/pair/N/level",
+          "group": "parameter",
+          "kind": "number",
+          "min": -100.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dBFS"
+        },
+        {
+          "path": "mxl/bitspitter/4-96k/pair/N/second_channel",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "same",
+            "cycle",
+            "invert",
+            "off"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-96k/pair/N/source",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "sweep",
+            "sweepdown",
+            "tone",
+            "pink",
+            "white",
+            "brown",
+            "walk1s",
+            "prbs",
+            "minmax",
+            "sweeplin"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/4-96k/pair/N/tone",
+          "group": "parameter",
+          "kind": "number",
+          "min": 10.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "unit": "Hz"
         },
         {
           "path": "mxl/bitspitter/8-44k1/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
+          "path": "mxl/bitspitter/8-44k1/pair/N/fault",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "clean",
+            "noise",
+            "badeq",
+            "jitter",
+            "drop",
+            "slip",
+            "biphase",
+            "noclock"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/8-44k1/pair/N/level",
+          "group": "parameter",
+          "kind": "number",
+          "min": -100.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dBFS"
+        },
+        {
+          "path": "mxl/bitspitter/8-44k1/pair/N/second_channel",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "same",
+            "cycle",
+            "invert",
+            "off"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/8-44k1/pair/N/source",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "sweep",
+            "sweepdown",
+            "tone",
+            "pink",
+            "white",
+            "brown",
+            "walk1s",
+            "prbs",
+            "minmax",
+            "sweeplin"
+          ]
+        },
+        {
+          "path": "mxl/bitspitter/8-44k1/pair/N/tone",
+          "group": "parameter",
+          "kind": "number",
+          "min": 10.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "unit": "Hz"
+        },
+        {
+          "path": "mxl/low_tone/frequency",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "400",
+            "100"
+          ]
+        },
+        {
           "path": "mxl/ot157/frequency",
+          "group": "parameter",
           "kind": "number",
           "min": 20.0,
           "max": 20000.0,
@@ -96,6 +384,7 @@
         },
         {
           "path": "mxl/ot157/level",
+          "group": "parameter",
           "kind": "number",
           "min": -69.0,
           "max": 1.0,
@@ -104,14 +393,17 @@
         },
         {
           "path": "mxl/ot157/on",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "mxl/shepard/down/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "mxl/shepard/down/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 0.0,
@@ -120,6 +412,7 @@
         },
         {
           "path": "mxl/shepard/down/octave_time",
+          "group": "parameter",
           "kind": "number",
           "min": 0.5,
           "max": 60.0,
@@ -128,10 +421,12 @@
         },
         {
           "path": "mxl/shepard/up/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "mxl/shepard/up/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 0.0,
@@ -140,6 +435,7 @@
         },
         {
           "path": "mxl/shepard/up/octave_time",
+          "group": "parameter",
           "kind": "number",
           "min": 0.5,
           "max": 60.0,
