@@ -53,6 +53,609 @@ Every spitter has a meter on top (the host's micro POD-22 bars, a bar per channe
 first click starts once the AudioContext runs (`sources/when-running.ts`). `views/quads.ts` lays a module's groups
 out 2 × 2. Module faces: brand top left, model number (POD-33, POD-33A, POD-33D, M446, M452S, M452F, M452M) top right, what it does at the foot.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- POD-33 Reference Tone
+- POD-33A Ascending Shepard Tone
+- POD-33D Descending Shepard Tone
+- M446 McCurdy OT157 Multi-Frequency Oscillator
+- M452S Bit Spitter
+- M452S Bit Spitter Extras
+- M452S Bit Spitter Set
+- M452S Bit Spitter Pair
+- M452F Bit Flooding Batch
+- M452M Arpeggio Channel
+- M452M Arpeggio Tracks
+- M452M Arpeggio Control
+
+### POD-33 Reference Tone
+
+#### What it is for
+
+The POD-33 makes a steady tone to line up levels. Use it to set the same level on all the equipment in a chain, or to find out which side is left.
+
+#### How it works
+
+The bucket has four modules, REF 1 to REF 4. Each one is a generator in the Audio Tap with its own stereo flow, so four tones can run at the same time. You set a frequency for each side; the right side copies the left one at L. LEVEL also starts and stops the tone. CHANNEL sends the tone to both sides or to one, or turns the polarity of one side. BEEP makes short beeps in place of a steady tone, so that a listener can tell your tone from another one.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **VU meter** | Shows the level of the left side in black and the right side in red. Click the tape on it to write a name. |
+| 2 | **LEVEL (dBFS)** | Sets the level: OFF, −40, −24, −20, −18, −14, −12 or 0 dBFS. OFF stops the tone. |
+| 3 | **FREQUENCY L** | Sets the tone of the left side: OFF, 100, 400, 1k, 4k, 10k or 20k Hz. |
+| 4 | **FREQUENCY R** | Sets the tone of the right side. At L it copies the left side. The other positions are the same as for the left. |
+| 5 | **Scope** | Shows the wave of the tone. |
+| 6 | **CHANNEL** | Selects ST (both sides), L, R, or Ø (one side with opposite polarity). |
+| 7 | **BEEP** | Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second. |
+| 8 | **L ONLY** | Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in. |
+
+#### How to line up a chain at −20 dBFS
+
+1. Turn FREQUENCY L to 1k and FREQUENCY R to L.
+2. Turn CHANNEL to ST and BEEP to OFF.
+3. Turn LEVEL to −20.
+4. Pick the flow of this POD-33 at the equipment.
+5. Adjust the equipment until its meter shows −20 dBFS.
+
+**Result:** The meter of the POD-33 and the meter of the equipment agree.
+
+#### How to find out if left and right are crossed
+
+1. Set a tone at −20 on both sides.
+2. Turn BEEP to 1.
+3. Push L ONLY until its lamp is lit.
+4. Listen to the left side at the far end.
+
+**Result:** The side that beeps is the left side.
+
+#### How to look for a polarity fault
+
+1. Turn FREQUENCY R to L.
+2. Turn CHANNEL to Ø.
+3. Listen to the sum of both sides in mono.
+4. Turn CHANNEL back to ST and listen again.
+
+**Result:** In a correct chain the mono sum is almost silent at Ø and full at ST.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| No tone comes, but the frequency is set. | LEVEL is at OFF. | Turn LEVEL to −20. |
+| One side is silent. | CHANNEL is at L or R, or the frequency of that side is OFF. | Turn CHANNEL to ST and set both frequencies. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+
+### POD-33A Ascending Shepard Tone
+
+#### What it is for
+
+The POD-33A makes a Shepard tone that seems to go up for ever. Use it to test eight channels at once: each channel has its own voice, and a missing or crossed channel shows at once.
+
+#### How it works
+
+Eight voices sing one octave apart, from 40 Hz to 10 240 Hz. Each voice is on its own channel, from 1 to 8. All voices rise together, and their level rises with the pitch. When a voice comes to the top, it fades out and starts again at the bottom, so the ear hears no end. The Audio Tap makes the tone and sends it as the 8-channel flow wbs-flow-shepard-up.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Bars** | Show the level of the eight voices, one for each channel from 1 to 8. The pattern moves up. |
+| 2 | **SEC / OCTAVE** | Sets how many seconds the tone takes for one octave: 60, 30, 20, 10, 5, 3, 2 or 1. It is dim while the tone is off. |
+| 3 | **LEVEL (dBFS)** | Sets the level of the loudest voice: OFF, −40, −30, −24, −20, −18, −12 or −6 dBFS. OFF stops the tone. |
+
+#### How to check eight channels of a path
+
+1. Turn LEVEL to −20.
+2. Pick the flow wbs-flow-shepard-up at the start of the path.
+3. Turn SEC / OCTAVE to 5.
+4. Watch the eight meters at the far end.
+
+**Result:** The levels move upwards over the channels in order, as the bars do. A dark meter is a lost channel.
+
+#### How to play the rising tone in a room
+
+1. Turn LEVEL to −30.
+2. Send all eight channels to the loudspeakers.
+3. Turn SEC / OCTAVE until the speed is right.
+4. Turn LEVEL to OFF at the end.
+
+**Result:** The listeners hear a tone that goes up without an end.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| SEC / OCTAVE is dim. | The tone is off. | Turn LEVEL away from OFF. |
+| One channel sounds alone and fades in and out. | Each channel carries one voice only. | Listen to the sum of all eight channels. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+
+### POD-33D Descending Shepard Tone
+
+#### What it is for
+
+The POD-33D makes a Shepard tone that seems to go down for ever. Use it together with the POD-33A: two paths of eight channels are easy to tell apart when one tone falls and the other rises.
+
+#### How it works
+
+The tone is the POD-33A in the other direction. All eight voices fall together, and each voice gets softer as it falls. At the bottom a voice fades out and comes in again at the top. Channel by channel the bars show the pattern. The Audio Tap sends the tone as its own 8-channel flow, wbs-flow-shepard-down. Thus it can run while the rising tone runs too.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Bars** | Show the level of the eight voices, one for each channel from 1 to 8. The pattern moves down. |
+| 2 | **SEC / OCTAVE** | Sets how many seconds the tone takes for one octave: 60, 30, 20, 10, 5, 3, 2 or 1. It is dim while the tone is off. |
+| 3 | **LEVEL (dBFS)** | Sets the level of the loudest voice: OFF, −40, −30, −24, −20, −18, −12 or −6 dBFS. OFF stops the tone. |
+
+#### How to tell two 8-channel paths apart
+
+1. Send the POD-33A into the first path.
+2. Turn LEVEL of the POD-33D to −20.
+3. Pick the flow wbs-flow-shepard-down at the second path.
+4. Listen at the far end of each path.
+
+**Result:** The first path rises and the second one falls. If not, the paths are crossed.
+
+#### How to make the fall faster
+
+1. Turn LEVEL away from OFF.
+2. Turn SEC / OCTAVE to a smaller number.
+3. Watch the bars.
+
+**Result:** The bars move down faster. At 1 the tone falls one octave each second.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The tone goes up. | You listen to the flow of the POD-33A. | Pick the flow wbs-flow-shepard-down. |
+| SEC / OCTAVE does not turn. | LEVEL is at OFF. | Turn LEVEL to −20 first. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+
+### M446 McCurdy OT157 Multi-Frequency Oscillator
+
+#### What it is for
+
+The M446 is an oscillator that you can tune to any frequency from 20 Hz to 20 kHz. Use it when the fixed tones of the POD-33 are not enough, for example to find a resonance or the edge of a filter.
+
+#### How it works
+
+The oscillator makes one sine wave. The frequency is the number on the FREQUENCY dial times the RANGE. OUTPUT LEVEL sets the level in steps, and TRIM adds a small correction. The levels are in dBu, and 0 dBu here is −18 dBFS. The sound plays on the output of this computer. When the Audio Tap runs, the same tone is also in the flow wbs-flow-ot157. This browser keeps the settings, but the oscillator is off after you load the page again.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Meter** | Shows the output level from −20 to +20 dBu. |
+| 2 | **RANGE** | Multiplies the dial by 10, 100 or 1K. |
+| 3 | **FREQUENCY** | Tunes the tone. The dial goes from 2 to 20 without steps. |
+| 4 | **OUTPUT LEVEL** | Sets −50, −40, −30, −20, −10, 0, +4, +8, +14 or +18 dBu. It starts at 0 dBu. |
+| 5 | **TRIM** | Adds a correction of ±1 dB. |
+| 6 | **ON / OFF** | Starts and stops the tone. |
+
+#### How to make a tone of 1 kHz at 0 dBu
+
+1. Turn RANGE to ×100.
+2. Turn FREQUENCY to 10.
+3. Turn OUTPUT LEVEL to 0.
+4. Turn TRIM to its centre.
+5. Push the toggle to ON.
+
+**Result:** You hear 1 kHz, and the meter shows 0 dBu.
+
+#### How to find a resonance in a room
+
+1. Turn OUTPUT LEVEL to −20 and push the toggle to ON.
+2. Turn RANGE to ×10 and FREQUENCY to 2.
+3. Turn FREQUENCY up slowly and listen.
+4. Stop where the room sounds louder.
+5. Multiply the dial by the range.
+
+**Result:** The result is the frequency of the resonance in Hz.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| No sound comes after you load the page again. | The oscillator does not start by itself. | Push the toggle to ON. |
+| The frequency is ten times too high or too low. | RANGE is in the wrong position. | Multiply the dial by RANGE and turn RANGE to the right position. |
+| The tone plays here, but the flow wbs-flow-ot157 is not there. | The Audio Tap does not run. | Start the Ward-Beck Audio Tap. |
+
+#### Good to know
+
+- The meter starts at −20 dBu. A softer tone does not move it.
+
+### M452S Bit Spitter
+
+#### What it is for
+
+The Bit Spitter sends an AES3 test signal on one stereo pair. AES3 is the standard for digital sound with two channels on one line. Use it to see what a receiver does with a level, a sample rate or a bad flag.
+
+#### How it works
+
+The Audio Tap makes the signal and sends it as the flow wbs-flow-bit-spitter. This module has the power key and the settings that each test needs. The module Bit Spitter Extras beside it selects the source sound and the line faults of the same signal. At the start the source is a sweep at −20 dBFS and 48 kHz, with no fault. Each setting has a screen with BACK and NEXT; a touch on the screen opens the whole list.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Meter** | Shows the level of channel 1 and channel 2. |
+| 2 | **M452S** | Switches the generator on and off. The key is lit while the signal runs. |
+| 3 | **LEVEL dBFS** | Selects 0, −12 or −20 dBFS, or Off. It starts at −20 dBFS. |
+| 4 | **SAMPLE RATE** | Selects 48, 44.1 or 32 kHz, or EXT. EXT locks to a POD-33 that runs. Without one the signal is muted. It starts at 48 kHz. |
+| 5 | **TONE** | Selects 1 kHz or 400 Hz. It works only when SOURCE is at Tone. It starts at 1 kHz. |
+| 6 | **VALIDITY** | Sets the validity flag of the signal to Valid or Invalid. It starts at Valid. |
+| 7 | **CHANNEL B** | Selects Normal, Cycle (on and off each half second), Ø 180°, both of these, or Muted. It starts at Normal. |
+
+#### How to send a test signal into a receiver
+
+1. Push the M452S key until it is lit.
+2. Set LEVEL dBFS to −20.
+3. Set SAMPLE RATE to 48 kHz.
+4. Pick the flow wbs-flow-bit-spitter at the receiver.
+5. Compare the meter of the receiver with the meter here.
+
+**Result:** The two meters show the same level.
+
+#### How to see if a receiver obeys the validity flag
+
+1. Send a signal that the receiver plays.
+2. Set VALIDITY to Invalid.
+3. Listen to the receiver.
+4. Set VALIDITY back to Valid.
+
+**Result:** A receiver that obeys the flag goes silent, or shows an error, at Invalid.
+
+#### How to find channel B at the far end
+
+1. Set CHANNEL B to Cycle.
+2. Watch the two meters at the far end.
+3. Set CHANNEL B back to Normal.
+
+**Result:** The channel that goes on and off is channel B.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The key is lit, but the signal is silent. | SAMPLE RATE is at EXT and no POD-33 runs, or LEVEL is Off. | Set SAMPLE RATE to 48 kHz and LEVEL to −20 dBFS. |
+| TONE does not change the sound. | SOURCE on Bit Spitter Extras is not at Tone. | Set SOURCE to Tone. |
+| The receiver mutes the sound. | VALIDITY is at Invalid, or a line fault is on. | Set VALIDITY to Valid and LINE FAULT to Clean. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+
+### M452S Bit Spitter Extras
+
+#### What it is for
+
+Bit Spitter Extras selects what the Bit Spitter sends and which fault it puts on the line. Use it to test a receiver with noise, bit patterns or a line that is bad on purpose.
+
+#### How it works
+
+This module has no power key and no flow of its own: all its settings change the signal of the Bit Spitter beside it. SOURCE is the sound or the bit pattern. LINE FAULT spoils the signal after that, as a bad cable or a bad clock would do. CHANNEL STATUS and DATA set the information that an AES3 signal carries with the sound. A wrong flag there makes some receivers mute.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **SOURCE** | Selects a sweep (up, down or linear), Tone, pink, white or brown noise, or a bit pattern. The patterns are Walking 1s, PRBS-15 and Min/Max. WAV / MP3 plays a file of your own. |
+| 2 | **LINE FAULT** | Selects Clean, Noise, Bad EQ, Jitter, Dropouts, Slips, Bi-phase or No clock. It starts at Clean. |
+| 3 | **CHANNEL STATUS** | Marks the signal as PRO (professional) or Consumer. It starts at PRO. |
+| 4 | **DATA** | Marks the signal as Audio or Non-audio. It starts at Audio. |
+
+#### How to test how a receiver handles a bad line
+
+1. Start the Bit Spitter with its M452S key.
+2. Set SOURCE to Tone.
+3. Set LINE FAULT to Jitter and listen to the receiver.
+4. Step LINE FAULT with NEXT through the other faults.
+5. Set LINE FAULT back to Clean.
+
+**Result:** You know at which faults the receiver mutes, clicks or shows an error.
+
+#### How to send your own file as the test signal
+
+1. Step SOURCE to WAV / MP3.
+2. Pick the file in the window that opens.
+3. Start the Bit Spitter if it is off.
+4. Listen at the receiver.
+
+**Result:** The file plays in a loop. Only the first 120 s of a long file play.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| A setting changes nothing. | The Bit Spitter is off. | Push the M452S key on the Bit Spitter. |
+| The receiver shows no lock. | LINE FAULT is at No clock or Bi-phase. | Set LINE FAULT to Clean. |
+| The receiver mutes a good signal. | DATA is at Non-audio. | Set DATA to Audio. |
+
+#### Good to know
+
+- To load another file, pick WAV / MP3 again.
+
+### M452S Bit Spitter Set
+
+#### What it is for
+
+Bit Spitter Set makes one flow with 1 to 16 test channels and can send it on the network. Use it to test a receiver for many channels, or to see what it does on a bad network.
+
+#### How it works
+
+The Set has its own generator, apart from the single Bit Spitter. CHANNELS selects how many channels the flow has, and each size is a flow of its own, such as wbs-flow-bit-spitter-8. ACTIVE starts the flow in this computer. TX also sends it as AES67 (the standard for sound on an IP network). NETWORK makes the packets good, bad or ugly on purpose. The Bit Spitter Pair modules beside it set what each pair of the flow carries.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Meter** | Shows one bar for each channel of the flow. |
+| 2 | **CHANNELS** | Selects 1, 2, 4, 8 or 16 channels. It starts at 8. |
+| 3 | **NETWORK** | Selects Good, Bad or Ugly packets for the network. It starts at Good. |
+| 4 | **ACTIVE** | Starts and stops the flow in this computer. |
+| 5 | **TX** | Sends the flow on the network. It starts the flow too. The screens are green while the flow is on the network. |
+
+#### How to send eight channels to an AES67 receiver
+
+1. Set CHANNELS to 8 ch.
+2. Set NETWORK to Good.
+3. Push TX.
+4. Pick the Bit Spitter stream at the receiver.
+5. Compare the eight meters.
+
+**Result:** The screens are green, and the receiver shows signal on eight channels.
+
+#### How to see how a receiver takes a bad network
+
+1. Send a good stream to the receiver first.
+2. Set NETWORK to Bad and listen.
+3. Set NETWORK to Ugly and listen.
+4. Set NETWORK back to Good.
+
+**Result:** You hear if the receiver hides the bad packets or makes clicks.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The receiver finds no stream. | Only ACTIVE is on, so the flow stays in this computer. | Push TX. |
+| The sound clicks on each receiver. | NETWORK is at Bad or Ugly. | Set NETWORK to Good. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+
+### M452S Bit Spitter Pair
+
+#### What it is for
+
+A Bit Spitter Pair sets the test signal of two channels in the flow of the Bit Spitter Set. Use the pairs to put a different signal on each part of a flow, so that you can tell the channels apart.
+
+#### How it works
+
+There is one module for each pair, and its foot shows which one, for example AES 1/2 or AES 3/4. The pairs work on the flow that the Set shows. Each pair has its own source, level, tone and line fault. The start signal is the same on all pairs: a sweep at −20 dBFS with no fault. The pair does not start the flow; ACTIVE or TX on the Set does that.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Meter** | Shows the level of the two channels of this pair. |
+| 2 | **SOURCE** | Selects a sweep, Tone, noise or a bit pattern for this pair. It starts at the sweep. |
+| 3 | **LINE FAULT** | Puts a fault on this pair only: from Clean and Noise to No clock. It starts at Clean. |
+| 4 | **LEVEL dBFS** | Selects 0, −12 or −20 dBFS, or Off. It starts at −20 dBFS. |
+| 5 | **TONE** | Selects 1 kHz or 400 Hz for the source Tone. It starts at 1 kHz. |
+| 6 | **CHANNEL B** | Sets the second channel of the pair: Same as A, Cycle, Ø 180° or Muted. A flow of one channel does not have it. |
+
+#### How to find one pair at the far end
+
+1. Push ACTIVE or TX on the Bit Spitter Set.
+2. Set SOURCE of all pairs to Tone.
+3. Set TONE of the pair that you look for to 400 Hz.
+4. Listen to each pair at the far end.
+
+**Result:** The pair with the lower tone is the one that you set.
+
+#### How to put a fault on one pair only
+
+1. Leave LINE FAULT of the other pairs at Clean.
+2. Set LINE FAULT of this pair to Dropouts.
+3. Listen to all pairs at the receiver.
+
+**Result:** Only this pair has the fault. If other pairs suffer too, the receiver treats the whole flow as one.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The meter of the pair does not move. | The flow is not started. | Push ACTIVE on the Bit Spitter Set. |
+| The pair that you need is not there. | The flow has too few channels. | Set CHANNELS on the Bit Spitter Set to a larger number. |
+| TONE changes nothing. | SOURCE is not at Tone. | Set SOURCE to Tone. |
+
+### M452F Bit Flooding Batch
+
+#### What it is for
+
+The M452F sends many AES67 streams of unusual shape at one time. Use it to see if a receiver, a list or a network switch can take them all.
+
+#### How it works
+
+One key starts a batch of transmitters in the Audio Tap. The streams have different multicast addresses, 1 to 16 channels, and sample rates from 44.1 to 96 kHz. Their packets last from 125 µs to 4 ms. AES67 is the standard for sound on an IP network. SAP (Session Announcement Protocol) announces each stream, so receivers find them by themselves. Each stream has a strip on the face that shows its shape and glows while it sends.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **BATCH** | Starts and stops all the streams of the batch. |
+| 2 | **Strips** | Only when the Audio Tap runs. Show each stream: its address block, channels, sample rate and packet time. A strip glows while its stream sends, and warns on an error. |
+
+#### How to test which streams a receiver takes
+
+1. Use a test network, not the network that is on air.
+2. Push BATCH and wait until the strips glow.
+3. Open the list of streams on the receiver.
+4. Pick the streams one by one.
+5. Push BATCH again at the end.
+
+**Result:** You know which sample rates and packet times the receiver can play.
+
+#### How to load a network switch
+
+1. Watch the traffic of the switch.
+2. Push BATCH.
+3. Look at the ports where nobody asked for a stream.
+4. Push BATCH again.
+
+**Result:** A switch that is set up correctly sends the streams only to ports that ask for them.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The key says that it needs the TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+| A strip warns and does not glow. | The Audio Tap could not start that stream. | Hold the pointer on the strip to read the cause, then push BATCH off and on. |
+
+### M452M Arpeggio Channel
+
+#### What it is for
+
+An Arpeggio Channel is one track of the 8-channel song. Use it to see and to change the notes that this channel plays, so that each channel of a path has its own music.
+
+#### How it works
+
+The bucket has eight of these modules, CH 1 to CH 8. The song is four bars long and repeats. The roll shows the notes of this track over four octaves, and the notes fall as the song plays. The bottom screw opens the voice of the track: a tone or a drum, its level and its tuning. The module Arpeggio Control plays the song and sets its tempo. A change here works on this channel only.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name strip** | Shows the channel and its voice. |
+| 2 | **Roll** | Shows the notes in steps of a sixteenth. A click adds a note of the length that NOTE sets, or takes a note away. A drum has one lane. |
+| 3 | **Bottom screw** | Opens and closes the voice settings. |
+| 4 | **TONE** | Behind the bottom screw. Selects the wave of the track: SIN, TRI, SAW, SQR or PLK (pluck). |
+| 5 | **DRUM** | Behind the bottom screw. Makes the track a drum: KICK, SNR (snare), CH (closed hat) or OH (open hat). |
+| 6 | **LEVEL dBFS** | Behind the bottom screw. Sets the level of the track: 0, −6, −12 or −20 dBFS, or OFF. |
+| 7 | **TUNE** | Behind the bottom screw, for a drum only. Sets the pitch of a drum: 40 to 80 Hz for a kick, 140 to 320 Hz for a snare, 6 to 12 kHz for a hat. |
+| 8 | **DECAY** | Behind the bottom screw, for a drum only. Sets how long a drum sounds, in ms. The range depends on the drum, from 30 ms for a closed hat to 1 000 ms for an open one. |
+
+#### How to write a melody on one channel
+
+1. Push PLAY on Arpeggio Control.
+2. Pick the note length at NOTE there.
+3. Click the roll where a note must start.
+4. Click a note that is wrong to take it away.
+
+**Result:** The new notes play when the song comes to that place again.
+
+#### How to make this channel a drum
+
+1. Push the bottom screw.
+2. Push KICK at DRUM.
+3. Set TUNE and DECAY.
+4. Push the screw again.
+5. Click the lane of the roll for each beat.
+
+**Result:** The channel plays the drum at the beats that you clicked.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The roll does not move. | The song does not play. | Push PLAY on Arpeggio Control. |
+| The notes fall, but this channel is silent. | LEVEL of the track is OFF. | Push the bottom screw and pick a level. |
+| TUNE and DECAY are not there. | The track is a tone. | Pick a drum first. |
+
+### M452M Arpeggio Tracks
+
+#### What it is for
+
+Arpeggio Tracks shows the levels of the eight channels of the song. Use it to see at a glance if each track plays.
+
+#### How it works
+
+The module is a display with eight meters, one for each channel from 1 to 8. The meters read the flow wbs-flow-bit-spitter-arp, which the Audio Tap makes when Arpeggio Control plays. The bars are the picture that you must also see at the far end of an 8-channel path. The module has no controls.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Eight meters** | Show the level of channel 1 to channel 8. |
+
+#### How to compare both ends of an 8-channel path
+
+1. Push PLAY on Arpeggio Control.
+2. Pick the flow wbs-flow-bit-spitter-arp at the start of the path.
+3. Put the meters of the far end beside this module.
+4. Compare them channel by channel.
+
+**Result:** Each meter moves together with its partner. A pair that does not agree shows a crossed or lost channel.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| No meter moves. | The song does not play, or the Audio Tap does not run. | Start the Audio Tap and push PLAY on Arpeggio Control. |
+| One meter stays dark. | That track has no notes, or its level is OFF. | Look at the roll and the level of that Arpeggio Channel. |
+
+### M452M Arpeggio Control
+
+#### What it is for
+
+Arpeggio Control plays the 8-channel song and sends it on the network. Use the song as a test signal that people can listen to for a long time, with a different track on each channel.
+
+#### How it works
+
+The Audio Tap makes the song as the flow wbs-flow-bit-spitter-arp with eight channels. PLAY starts it in this computer. TX also sends it as an AES67 stream with eight channels at 24 bits and 48 kHz. AES67 is the standard for sound on an IP network. NEW writes another song for all eight tracks, and the Arpeggio Channel modules let you change the notes.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **PLAY** | Starts and stops the song. |
+| 2 | **TX** | Sends the song on the network. It starts the song too. |
+| 3 | **TEMPO − and +** | Make the song slower or faster by 4 beats each minute. |
+| 4 | **Tempo screen** | Shows the tempo, from 40 to 240 beats each minute. |
+| 5 | **NOTE** | Sets the length of the notes that you add on a roll: 1/16, 1/8, 1/4, 1/2 or 1 bar. It starts at 1/8. |
+| 6 | **NEW** | Writes a new song on all eight tracks. |
+| 7 | **CLEAR** | Takes away all the notes of all tracks. |
+
+#### How to send the song as an 8-channel test
+
+1. Push NEW until you like the song.
+2. Push TX.
+3. Pick the stream at the receiver.
+4. Compare its eight meters with Arpeggio Tracks.
+
+**Result:** The receiver plays the song, and all eight channels agree.
+
+#### How to write your own song
+
+1. Push CLEAR.
+2. Push PLAY.
+3. Pick a note length at NOTE.
+4. Click the notes on the rolls of CH 1 to CH 8.
+5. Set the speed with TEMPO − and +.
+
+**Result:** Your notes play and repeat each four bars.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| PLAY is on, but the song is silent. | CLEAR took all the notes away. | Push NEW, or add notes on a roll. |
+| A receiver on the network does not find the song. | Only PLAY is on. | Push TX. |
+| A yellow TEST MODE alarm blinks on the control. | TEST MODE is off, so the Audio Tap sends no test signal. | Switch TEST MODE on in SETTINGS. |
+| The controls are dim and there is no sound. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+
+#### Good to know
+
+- NEW and CLEAR replace the notes of all tracks. Your own notes do not come back.
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->

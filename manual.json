@@ -1,0 +1,1036 @@
+{
+  "modules": [
+    {
+      "model": "POD-33",
+      "name": "Reference Tone",
+      "purpose": "The POD-33 makes a steady tone to line up levels. Use it to set the same level on all the equipment in a chain, or to find out which side is left.",
+      "works": "The bucket has four modules, REF 1 to REF 4. Each one is a generator in the Audio Tap with its own stereo flow, so four tones can run at the same time. You set a frequency for each side; the right side copies the left one at L. LEVEL also starts and stops the tone. CHANNEL sends the tone to both sides or to one, or turns the polarity of one side. BEEP makes short beeps in place of a steady tone, so that a listener can tell your tone from another one.",
+      "controls": [
+        {
+          "name": "VU meter",
+          "does": "Shows the level of the left side in black and the right side in red. Click the tape on it to write a name.",
+          "match": [
+            ".rc-pod-vu"
+          ]
+        },
+        {
+          "name": "LEVEL (dBFS)",
+          "does": "Sets the level: OFF, −40, −24, −20, −18, −14, −12 or 0 dBFS. OFF stops the tone.",
+          "match": [
+            "[data-ir-key=\"lvl\"]"
+          ]
+        },
+        {
+          "name": "FREQUENCY L",
+          "does": "Sets the tone of the left side: OFF, 100, 400, 1k, 4k, 10k or 20k Hz.",
+          "match": [
+            "[data-ir-key=\"fl\"]"
+          ]
+        },
+        {
+          "name": "FREQUENCY R",
+          "does": "Sets the tone of the right side. At L it copies the left side. The other positions are the same as for the left.",
+          "match": [
+            "[data-ir-key=\"fr\"]"
+          ]
+        },
+        {
+          "name": "Scope",
+          "does": "Shows the wave of the tone.",
+          "match": [
+            ".rc-pod-scope"
+          ]
+        },
+        {
+          "name": "CHANNEL",
+          "does": "Selects ST (both sides), L, R, or Ø (one side with opposite polarity).",
+          "match": [
+            "[data-ir-key=\"ch\"]"
+          ]
+        },
+        {
+          "name": "BEEP",
+          "does": "Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second.",
+          "match": [
+            "[data-ir-key=\"beep\"]"
+          ]
+        },
+        {
+          "name": "L ONLY",
+          "does": "Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in.",
+          "match": [
+            "[data-ir-key=\"lonly\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "line up a chain at −20 dBFS",
+          "steps": [
+            "Turn FREQUENCY L to 1k and FREQUENCY R to L.",
+            "Turn CHANNEL to ST and BEEP to OFF.",
+            "Turn LEVEL to −20.",
+            "Pick the flow of this POD-33 at the equipment.",
+            "Adjust the equipment until its meter shows −20 dBFS."
+          ],
+          "result": "The meter of the POD-33 and the meter of the equipment agree."
+        },
+        {
+          "title": "find out if left and right are crossed",
+          "steps": [
+            "Set a tone at −20 on both sides.",
+            "Turn BEEP to 1.",
+            "Push L ONLY until its lamp is lit.",
+            "Listen to the left side at the far end."
+          ],
+          "result": "The side that beeps is the left side."
+        },
+        {
+          "title": "look for a polarity fault",
+          "steps": [
+            "Turn FREQUENCY R to L.",
+            "Turn CHANNEL to Ø.",
+            "Listen to the sum of both sides in mono.",
+            "Turn CHANNEL back to ST and listen again."
+          ],
+          "result": "In a correct chain the mono sum is almost silent at Ø and full at ST."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "No tone comes, but the frequency is set.",
+          "cause": "LEVEL is at OFF.",
+          "remedy": "Turn LEVEL to −20."
+        },
+        {
+          "sign": "One side is silent.",
+          "cause": "CHANNEL is at L or R, or the frequency of that side is OFF.",
+          "remedy": "Turn CHANNEL to ST and set both frequencies."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "POD-33A",
+      "name": "Ascending Shepard Tone",
+      "purpose": "The POD-33A makes a Shepard tone that seems to go up for ever. Use it to test eight channels at once: each channel has its own voice, and a missing or crossed channel shows at once.",
+      "works": "Eight voices sing one octave apart, from 40 Hz to 10 240 Hz. Each voice is on its own channel, from 1 to 8. All voices rise together, and their level rises with the pitch. When a voice comes to the top, it fades out and starts again at the bottom, so the ear hears no end. The Audio Tap makes the tone and sends it as the 8-channel flow wbs-flow-shepard-up.",
+      "controls": [
+        {
+          "name": "Bars",
+          "does": "Show the level of the eight voices, one for each channel from 1 to 8. The pattern moves up.",
+          "match": [
+            ".rc-shep-bars"
+          ]
+        },
+        {
+          "name": "SEC / OCTAVE",
+          "does": "Sets how many seconds the tone takes for one octave: 60, 30, 20, 10, 5, 3, 2 or 1. It is dim while the tone is off.",
+          "match": [
+            "[data-ir-key=\"speed\"]"
+          ]
+        },
+        {
+          "name": "LEVEL (dBFS)",
+          "does": "Sets the level of the loudest voice: OFF, −40, −30, −24, −20, −18, −12 or −6 dBFS. OFF stops the tone.",
+          "match": [
+            "[data-ir-key=\"lvl\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "check eight channels of a path",
+          "steps": [
+            "Turn LEVEL to −20.",
+            "Pick the flow wbs-flow-shepard-up at the start of the path.",
+            "Turn SEC / OCTAVE to 5.",
+            "Watch the eight meters at the far end."
+          ],
+          "result": "The levels move upwards over the channels in order, as the bars do. A dark meter is a lost channel."
+        },
+        {
+          "title": "play the rising tone in a room",
+          "steps": [
+            "Turn LEVEL to −30.",
+            "Send all eight channels to the loudspeakers.",
+            "Turn SEC / OCTAVE until the speed is right.",
+            "Turn LEVEL to OFF at the end."
+          ],
+          "result": "The listeners hear a tone that goes up without an end."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "SEC / OCTAVE is dim.",
+          "cause": "The tone is off.",
+          "remedy": "Turn LEVEL away from OFF."
+        },
+        {
+          "sign": "One channel sounds alone and fades in and out.",
+          "cause": "Each channel carries one voice only.",
+          "remedy": "Listen to the sum of all eight channels."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "POD-33D",
+      "name": "Descending Shepard Tone",
+      "purpose": "The POD-33D makes a Shepard tone that seems to go down for ever. Use it together with the POD-33A: two paths of eight channels are easy to tell apart when one tone falls and the other rises.",
+      "works": "The tone is the POD-33A in the other direction. All eight voices fall together, and each voice gets softer as it falls. At the bottom a voice fades out and comes in again at the top. Channel by channel the bars show the pattern. The Audio Tap sends the tone as its own 8-channel flow, wbs-flow-shepard-down. Thus it can run while the rising tone runs too.",
+      "controls": [
+        {
+          "name": "Bars",
+          "does": "Show the level of the eight voices, one for each channel from 1 to 8. The pattern moves down.",
+          "match": [
+            ".rc-shep-bars"
+          ]
+        },
+        {
+          "name": "SEC / OCTAVE",
+          "does": "Sets how many seconds the tone takes for one octave: 60, 30, 20, 10, 5, 3, 2 or 1. It is dim while the tone is off.",
+          "match": [
+            "[data-ir-key=\"speed\"]"
+          ]
+        },
+        {
+          "name": "LEVEL (dBFS)",
+          "does": "Sets the level of the loudest voice: OFF, −40, −30, −24, −20, −18, −12 or −6 dBFS. OFF stops the tone.",
+          "match": [
+            "[data-ir-key=\"lvl\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "tell two 8-channel paths apart",
+          "steps": [
+            "Send the POD-33A into the first path.",
+            "Turn LEVEL of the POD-33D to −20.",
+            "Pick the flow wbs-flow-shepard-down at the second path.",
+            "Listen at the far end of each path."
+          ],
+          "result": "The first path rises and the second one falls. If not, the paths are crossed."
+        },
+        {
+          "title": "make the fall faster",
+          "steps": [
+            "Turn LEVEL away from OFF.",
+            "Turn SEC / OCTAVE to a smaller number.",
+            "Watch the bars."
+          ],
+          "result": "The bars move down faster. At 1 the tone falls one octave each second."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The tone goes up.",
+          "cause": "You listen to the flow of the POD-33A.",
+          "remedy": "Pick the flow wbs-flow-shepard-down."
+        },
+        {
+          "sign": "SEC / OCTAVE does not turn.",
+          "cause": "LEVEL is at OFF.",
+          "remedy": "Turn LEVEL to −20 first."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M446",
+      "name": "McCurdy OT157 Multi-Frequency Oscillator",
+      "purpose": "The M446 is an oscillator that you can tune to any frequency from 20 Hz to 20 kHz. Use it when the fixed tones of the POD-33 are not enough, for example to find a resonance or the edge of a filter.",
+      "works": "The oscillator makes one sine wave. The frequency is the number on the FREQUENCY dial times the RANGE. OUTPUT LEVEL sets the level in steps, and TRIM adds a small correction. The levels are in dBu, and 0 dBu here is −18 dBFS. The sound plays on the output of this computer. When the Audio Tap runs, the same tone is also in the flow wbs-flow-ot157. This browser keeps the settings, but the oscillator is off after you load the page again.",
+      "controls": [
+        {
+          "name": "Meter",
+          "does": "Shows the output level from −20 to +20 dBu.",
+          "match": [
+            "[data-mc-needle]",
+            ".mc-meter-text"
+          ]
+        },
+        {
+          "name": "RANGE",
+          "does": "Multiplies the dial by 10, 100 or 1K.",
+          "match": [
+            "[data-mc-knob=\"range\"]"
+          ]
+        },
+        {
+          "name": "FREQUENCY",
+          "does": "Tunes the tone. The dial goes from 2 to 20 without steps.",
+          "match": [
+            "[data-mc-knob=\"frequency\"]"
+          ]
+        },
+        {
+          "name": "OUTPUT LEVEL",
+          "does": "Sets −50, −40, −30, −20, −10, 0, +4, +8, +14 or +18 dBu. It starts at 0 dBu.",
+          "match": [
+            "[data-mc-knob=\"level\"]"
+          ]
+        },
+        {
+          "name": "TRIM",
+          "does": "Adds a correction of ±1 dB.",
+          "match": [
+            "[data-mc-knob=\"trim\"]"
+          ]
+        },
+        {
+          "name": "ON / OFF",
+          "does": "Starts and stops the tone.",
+          "match": [
+            "[data-mc-toggle]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "make a tone of 1 kHz at 0 dBu",
+          "steps": [
+            "Turn RANGE to ×100.",
+            "Turn FREQUENCY to 10.",
+            "Turn OUTPUT LEVEL to 0.",
+            "Turn TRIM to its centre.",
+            "Push the toggle to ON."
+          ],
+          "result": "You hear 1 kHz, and the meter shows 0 dBu."
+        },
+        {
+          "title": "find a resonance in a room",
+          "steps": [
+            "Turn OUTPUT LEVEL to −20 and push the toggle to ON.",
+            "Turn RANGE to ×10 and FREQUENCY to 2.",
+            "Turn FREQUENCY up slowly and listen.",
+            "Stop where the room sounds louder.",
+            "Multiply the dial by the range."
+          ],
+          "result": "The result is the frequency of the resonance in Hz."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "No sound comes after you load the page again.",
+          "cause": "The oscillator does not start by itself.",
+          "remedy": "Push the toggle to ON."
+        },
+        {
+          "sign": "The frequency is ten times too high or too low.",
+          "cause": "RANGE is in the wrong position.",
+          "remedy": "Multiply the dial by RANGE and turn RANGE to the right position."
+        },
+        {
+          "sign": "The tone plays here, but the flow wbs-flow-ot157 is not there.",
+          "cause": "The Audio Tap does not run.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": [
+        "The meter starts at −20 dBu. A softer tone does not move it."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter",
+      "purpose": "The Bit Spitter sends an AES3 test signal on one stereo pair. AES3 is the standard for digital sound with two channels on one line. Use it to see what a receiver does with a level, a sample rate or a bad flag.",
+      "works": "The Audio Tap makes the signal and sends it as the flow wbs-flow-bit-spitter. This module has the power key and the settings that each test needs. The module Bit Spitter Extras beside it selects the source sound and the line faults of the same signal. At the start the source is a sweep at −20 dBFS and 48 kHz, with no fault. Each setting has a screen with BACK and NEXT; a touch on the screen opens the whole list.",
+      "controls": [
+        {
+          "name": "Meter",
+          "does": "Shows the level of channel 1 and channel 2.",
+          "match": [
+            ".bs-meter"
+          ]
+        },
+        {
+          "name": "M452S",
+          "does": "Switches the generator on and off. The key is lit while the signal runs.",
+          "match": [
+            "#btnToggleBitSpitter"
+          ]
+        },
+        {
+          "name": "LEVEL dBFS",
+          "does": "Selects 0, −12 or −20 dBFS, or Off. It starts at −20 dBFS.",
+          "match": [
+            "[data-step=\"bs-lvl\"]"
+          ]
+        },
+        {
+          "name": "SAMPLE RATE",
+          "does": "Selects 48, 44.1 or 32 kHz, or EXT. EXT locks to a POD-33 that runs. Without one the signal is muted. It starts at 48 kHz.",
+          "match": [
+            "[data-step=\"bs-rate\"]"
+          ]
+        },
+        {
+          "name": "TONE",
+          "does": "Selects 1 kHz or 400 Hz. It works only when SOURCE is at Tone. It starts at 1 kHz.",
+          "match": [
+            "[data-step=\"bs-tone\"]"
+          ]
+        },
+        {
+          "name": "VALIDITY",
+          "does": "Sets the validity flag of the signal to Valid or Invalid. It starts at Valid.",
+          "match": [
+            "[data-step=\"bs-valid\"]"
+          ]
+        },
+        {
+          "name": "CHANNEL B",
+          "does": "Selects Normal, Cycle (on and off each half second), Ø 180°, both of these, or Muted. It starts at Normal.",
+          "match": [
+            "[data-step=\"bs-chb\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send a test signal into a receiver",
+          "steps": [
+            "Push the M452S key until it is lit.",
+            "Set LEVEL dBFS to −20.",
+            "Set SAMPLE RATE to 48 kHz.",
+            "Pick the flow wbs-flow-bit-spitter at the receiver.",
+            "Compare the meter of the receiver with the meter here."
+          ],
+          "result": "The two meters show the same level."
+        },
+        {
+          "title": "see if a receiver obeys the validity flag",
+          "steps": [
+            "Send a signal that the receiver plays.",
+            "Set VALIDITY to Invalid.",
+            "Listen to the receiver.",
+            "Set VALIDITY back to Valid."
+          ],
+          "result": "A receiver that obeys the flag goes silent, or shows an error, at Invalid."
+        },
+        {
+          "title": "find channel B at the far end",
+          "steps": [
+            "Set CHANNEL B to Cycle.",
+            "Watch the two meters at the far end.",
+            "Set CHANNEL B back to Normal."
+          ],
+          "result": "The channel that goes on and off is channel B."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The key is lit, but the signal is silent.",
+          "cause": "SAMPLE RATE is at EXT and no POD-33 runs, or LEVEL is Off.",
+          "remedy": "Set SAMPLE RATE to 48 kHz and LEVEL to −20 dBFS."
+        },
+        {
+          "sign": "TONE does not change the sound.",
+          "cause": "SOURCE on Bit Spitter Extras is not at Tone.",
+          "remedy": "Set SOURCE to Tone."
+        },
+        {
+          "sign": "The receiver mutes the sound.",
+          "cause": "VALIDITY is at Invalid, or a line fault is on.",
+          "remedy": "Set VALIDITY to Valid and LINE FAULT to Clean."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Extras",
+      "purpose": "Bit Spitter Extras selects what the Bit Spitter sends and which fault it puts on the line. Use it to test a receiver with noise, bit patterns or a line that is bad on purpose.",
+      "works": "This module has no power key and no flow of its own: all its settings change the signal of the Bit Spitter beside it. SOURCE is the sound or the bit pattern. LINE FAULT spoils the signal after that, as a bad cable or a bad clock would do. CHANNEL STATUS and DATA set the information that an AES3 signal carries with the sound. A wrong flag there makes some receivers mute.",
+      "controls": [
+        {
+          "name": "SOURCE",
+          "does": "Selects a sweep (up, down or linear), Tone, pink, white or brown noise, or a bit pattern. The patterns are Walking 1s, PRBS-15 and Min/Max. WAV / MP3 plays a file of your own.",
+          "match": [
+            "[data-step=\"abb-pat\"]"
+          ]
+        },
+        {
+          "name": "LINE FAULT",
+          "does": "Selects Clean, Noise, Bad EQ, Jitter, Dropouts, Slips, Bi-phase or No clock. It starts at Clean.",
+          "match": [
+            "[data-step=\"bs-fault\"]"
+          ]
+        },
+        {
+          "name": "CHANNEL STATUS",
+          "does": "Marks the signal as PRO (professional) or Consumer. It starts at PRO.",
+          "match": [
+            "[data-step=\"abb-pro\"]"
+          ]
+        },
+        {
+          "name": "DATA",
+          "does": "Marks the signal as Audio or Non-audio. It starts at Audio.",
+          "match": [
+            "[data-step=\"abb-data\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "test how a receiver handles a bad line",
+          "steps": [
+            "Start the Bit Spitter with its M452S key.",
+            "Set SOURCE to Tone.",
+            "Set LINE FAULT to Jitter and listen to the receiver.",
+            "Step LINE FAULT with NEXT through the other faults.",
+            "Set LINE FAULT back to Clean."
+          ],
+          "result": "You know at which faults the receiver mutes, clicks or shows an error."
+        },
+        {
+          "title": "send your own file as the test signal",
+          "steps": [
+            "Step SOURCE to WAV / MP3.",
+            "Pick the file in the window that opens.",
+            "Start the Bit Spitter if it is off.",
+            "Listen at the receiver."
+          ],
+          "result": "The file plays in a loop. Only the first 120 s of a long file play."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "A setting changes nothing.",
+          "cause": "The Bit Spitter is off.",
+          "remedy": "Push the M452S key on the Bit Spitter."
+        },
+        {
+          "sign": "The receiver shows no lock.",
+          "cause": "LINE FAULT is at No clock or Bi-phase.",
+          "remedy": "Set LINE FAULT to Clean."
+        },
+        {
+          "sign": "The receiver mutes a good signal.",
+          "cause": "DATA is at Non-audio.",
+          "remedy": "Set DATA to Audio."
+        }
+      ],
+      "notes": [
+        "To load another file, pick WAV / MP3 again."
+      ]
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Set",
+      "purpose": "Bit Spitter Set makes one flow with 1 to 16 test channels and can send it on the network. Use it to test a receiver for many channels, or to see what it does on a bad network.",
+      "works": "The Set has its own generator, apart from the single Bit Spitter. CHANNELS selects how many channels the flow has, and each size is a flow of its own, such as wbs-flow-bit-spitter-8. ACTIVE starts the flow in this computer. TX also sends it as AES67 (the standard for sound on an IP network). NETWORK makes the packets good, bad or ugly on purpose. The Bit Spitter Pair modules beside it set what each pair of the flow carries.",
+      "controls": [
+        {
+          "name": "Meter",
+          "does": "Shows one bar for each channel of the flow.",
+          "match": [
+            ".bs-set-meter"
+          ]
+        },
+        {
+          "name": "CHANNELS",
+          "does": "Selects 1, 2, 4, 8 or 16 channels. It starts at 8.",
+          "match": [
+            "[data-step=\"bsset-size\"]"
+          ]
+        },
+        {
+          "name": "NETWORK",
+          "does": "Selects Good, Bad or Ugly packets for the network. It starts at Good.",
+          "match": [
+            "[data-step=\"bsset-q\"]"
+          ]
+        },
+        {
+          "name": "ACTIVE",
+          "does": "Starts and stops the flow in this computer.",
+          "match": [
+            "[data-bsset-act=\"active\"]"
+          ]
+        },
+        {
+          "name": "TX",
+          "does": "Sends the flow on the network. It starts the flow too. The screens are green while the flow is on the network.",
+          "match": [
+            "[data-bsset-act=\"tx\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send eight channels to an AES67 receiver",
+          "steps": [
+            "Set CHANNELS to 8 ch.",
+            "Set NETWORK to Good.",
+            "Push TX.",
+            "Pick the Bit Spitter stream at the receiver.",
+            "Compare the eight meters."
+          ],
+          "result": "The screens are green, and the receiver shows signal on eight channels."
+        },
+        {
+          "title": "see how a receiver takes a bad network",
+          "steps": [
+            "Send a good stream to the receiver first.",
+            "Set NETWORK to Bad and listen.",
+            "Set NETWORK to Ugly and listen.",
+            "Set NETWORK back to Good."
+          ],
+          "result": "You hear if the receiver hides the bad packets or makes clicks."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The receiver finds no stream.",
+          "cause": "Only ACTIVE is on, so the flow stays in this computer.",
+          "remedy": "Push TX."
+        },
+        {
+          "sign": "The sound clicks on each receiver.",
+          "cause": "NETWORK is at Bad or Ugly.",
+          "remedy": "Set NETWORK to Good."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452S",
+      "name": "Bit Spitter Pair",
+      "purpose": "A Bit Spitter Pair sets the test signal of two channels in the flow of the Bit Spitter Set. Use the pairs to put a different signal on each part of a flow, so that you can tell the channels apart.",
+      "works": "There is one module for each pair, and its foot shows which one, for example AES 1/2 or AES 3/4. The pairs work on the flow that the Set shows. Each pair has its own source, level, tone and line fault. The start signal is the same on all pairs: a sweep at −20 dBFS with no fault. The pair does not start the flow; ACTIVE or TX on the Set does that.",
+      "controls": [
+        {
+          "name": "Meter",
+          "does": "Shows the level of the two channels of this pair.",
+          "match": [
+            ".bs-meter"
+          ]
+        },
+        {
+          "name": "SOURCE",
+          "does": "Selects a sweep, Tone, noise or a bit pattern for this pair. It starts at the sweep.",
+          "match": [
+            "[data-step$=\":pattern\"]"
+          ]
+        },
+        {
+          "name": "LINE FAULT",
+          "does": "Puts a fault on this pair only: from Clean and Noise to No clock. It starts at Clean.",
+          "match": [
+            "[data-step$=\":fault\"]"
+          ]
+        },
+        {
+          "name": "LEVEL dBFS",
+          "does": "Selects 0, −12 or −20 dBFS, or Off. It starts at −20 dBFS.",
+          "match": [
+            "[data-step$=\":level_db\"]"
+          ]
+        },
+        {
+          "name": "TONE",
+          "does": "Selects 1 kHz or 400 Hz for the source Tone. It starts at 1 kHz.",
+          "match": [
+            "[data-step$=\":tone_hz\"]"
+          ]
+        },
+        {
+          "name": "CHANNEL B",
+          "does": "Sets the second channel of the pair: Same as A, Cycle, Ø 180° or Muted. A flow of one channel does not have it.",
+          "match": [
+            "[data-step$=\":ch_b\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "find one pair at the far end",
+          "steps": [
+            "Push ACTIVE or TX on the Bit Spitter Set.",
+            "Set SOURCE of all pairs to Tone.",
+            "Set TONE of the pair that you look for to 400 Hz.",
+            "Listen to each pair at the far end."
+          ],
+          "result": "The pair with the lower tone is the one that you set."
+        },
+        {
+          "title": "put a fault on one pair only",
+          "steps": [
+            "Leave LINE FAULT of the other pairs at Clean.",
+            "Set LINE FAULT of this pair to Dropouts.",
+            "Listen to all pairs at the receiver."
+          ],
+          "result": "Only this pair has the fault. If other pairs suffer too, the receiver treats the whole flow as one."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The meter of the pair does not move.",
+          "cause": "The flow is not started.",
+          "remedy": "Push ACTIVE on the Bit Spitter Set."
+        },
+        {
+          "sign": "The pair that you need is not there.",
+          "cause": "The flow has too few channels.",
+          "remedy": "Set CHANNELS on the Bit Spitter Set to a larger number."
+        },
+        {
+          "sign": "TONE changes nothing.",
+          "cause": "SOURCE is not at Tone.",
+          "remedy": "Set SOURCE to Tone."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452F",
+      "name": "Bit Flooding Batch",
+      "purpose": "The M452F sends many AES67 streams of unusual shape at one time. Use it to see if a receiver, a list or a network switch can take them all.",
+      "works": "One key starts a batch of transmitters in the Audio Tap. The streams have different multicast addresses, 1 to 16 channels, and sample rates from 44.1 to 96 kHz. Their packets last from 125 µs to 4 ms. AES67 is the standard for sound on an IP network. SAP (Session Announcement Protocol) announces each stream, so receivers find them by themselves. Each stream has a strip on the face that shows its shape and glows while it sends.",
+      "controls": [
+        {
+          "name": "BATCH",
+          "does": "Starts and stops all the streams of the batch.",
+          "match": [
+            "[data-batch-power]"
+          ]
+        },
+        {
+          "name": "Strips",
+          "where": "Only when the Audio Tap runs",
+          "does": "Show each stream: its address block, channels, sample rate and packet time. A strip glows while its stream sends, and warns on an error."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "test which streams a receiver takes",
+          "steps": [
+            "Use a test network, not the network that is on air.",
+            "Push BATCH and wait until the strips glow.",
+            "Open the list of streams on the receiver.",
+            "Pick the streams one by one.",
+            "Push BATCH again at the end."
+          ],
+          "result": "You know which sample rates and packet times the receiver can play."
+        },
+        {
+          "title": "load a network switch",
+          "steps": [
+            "Watch the traffic of the switch.",
+            "Push BATCH.",
+            "Look at the ports where nobody asked for a stream.",
+            "Push BATCH again."
+          ],
+          "result": "A switch that is set up correctly sends the streams only to ports that ask for them."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The key says that it needs the TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        },
+        {
+          "sign": "A strip warns and does not glow.",
+          "cause": "The Audio Tap could not start that stream.",
+          "remedy": "Hold the pointer on the strip to read the cause, then push BATCH off and on."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Channel",
+      "purpose": "An Arpeggio Channel is one track of the 8-channel song. Use it to see and to change the notes that this channel plays, so that each channel of a path has its own music.",
+      "works": "The bucket has eight of these modules, CH 1 to CH 8. The song is four bars long and repeats. The roll shows the notes of this track over four octaves, and the notes fall as the song plays. The bottom screw opens the voice of the track: a tone or a drum, its level and its tuning. The module Arpeggio Control plays the song and sets its tempo. A change here works on this channel only.",
+      "controls": [
+        {
+          "name": "Name strip",
+          "does": "Shows the channel and its voice.",
+          "match": [
+            ".rc-arp-name"
+          ]
+        },
+        {
+          "name": "Roll",
+          "does": "Shows the notes in steps of a sixteenth. A click adds a note of the length that NOTE sets, or takes a note away. A drum has one lane.",
+          "match": [
+            ".rc-arp-roll"
+          ]
+        },
+        {
+          "name": "Bottom screw",
+          "does": "Opens and closes the voice settings.",
+          "match": [
+            ".rc-arp-screw"
+          ]
+        },
+        {
+          "name": "TONE",
+          "where": "Behind the bottom screw",
+          "does": "Selects the wave of the track: SIN, TRI, SAW, SQR or PLK (pluck)."
+        },
+        {
+          "name": "DRUM",
+          "where": "Behind the bottom screw",
+          "does": "Makes the track a drum: KICK, SNR (snare), CH (closed hat) or OH (open hat)."
+        },
+        {
+          "name": "LEVEL dBFS",
+          "where": "Behind the bottom screw",
+          "does": "Sets the level of the track: 0, −6, −12 or −20 dBFS, or OFF."
+        },
+        {
+          "name": "TUNE",
+          "where": "Behind the bottom screw, for a drum only",
+          "does": "Sets the pitch of a drum: 40 to 80 Hz for a kick, 140 to 320 Hz for a snare, 6 to 12 kHz for a hat."
+        },
+        {
+          "name": "DECAY",
+          "where": "Behind the bottom screw, for a drum only",
+          "does": "Sets how long a drum sounds, in ms. The range depends on the drum, from 30 ms for a closed hat to 1 000 ms for an open one."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "write a melody on one channel",
+          "steps": [
+            "Push PLAY on Arpeggio Control.",
+            "Pick the note length at NOTE there.",
+            "Click the roll where a note must start.",
+            "Click a note that is wrong to take it away."
+          ],
+          "result": "The new notes play when the song comes to that place again."
+        },
+        {
+          "title": "make this channel a drum",
+          "steps": [
+            "Push the bottom screw.",
+            "Push KICK at DRUM.",
+            "Set TUNE and DECAY.",
+            "Push the screw again.",
+            "Click the lane of the roll for each beat."
+          ],
+          "result": "The channel plays the drum at the beats that you clicked."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The roll does not move.",
+          "cause": "The song does not play.",
+          "remedy": "Push PLAY on Arpeggio Control."
+        },
+        {
+          "sign": "The notes fall, but this channel is silent.",
+          "cause": "LEVEL of the track is OFF.",
+          "remedy": "Push the bottom screw and pick a level."
+        },
+        {
+          "sign": "TUNE and DECAY are not there.",
+          "cause": "The track is a tone.",
+          "remedy": "Pick a drum first."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Tracks",
+      "purpose": "Arpeggio Tracks shows the levels of the eight channels of the song. Use it to see at a glance if each track plays.",
+      "works": "The module is a display with eight meters, one for each channel from 1 to 8. The meters read the flow wbs-flow-bit-spitter-arp, which the Audio Tap makes when Arpeggio Control plays. The bars are the picture that you must also see at the far end of an 8-channel path. The module has no controls.",
+      "controls": [
+        {
+          "name": "Eight meters",
+          "does": "Show the level of channel 1 to channel 8.",
+          "match": [
+            ".rc-arp-tracks"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "compare both ends of an 8-channel path",
+          "steps": [
+            "Push PLAY on Arpeggio Control.",
+            "Pick the flow wbs-flow-bit-spitter-arp at the start of the path.",
+            "Put the meters of the far end beside this module.",
+            "Compare them channel by channel."
+          ],
+          "result": "Each meter moves together with its partner. A pair that does not agree shows a crossed or lost channel."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "No meter moves.",
+          "cause": "The song does not play, or the Audio Tap does not run.",
+          "remedy": "Start the Audio Tap and push PLAY on Arpeggio Control."
+        },
+        {
+          "sign": "One meter stays dark.",
+          "cause": "That track has no notes, or its level is OFF.",
+          "remedy": "Look at the roll and the level of that Arpeggio Channel."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M452M",
+      "name": "Arpeggio Control",
+      "purpose": "Arpeggio Control plays the 8-channel song and sends it on the network. Use the song as a test signal that people can listen to for a long time, with a different track on each channel.",
+      "works": "The Audio Tap makes the song as the flow wbs-flow-bit-spitter-arp with eight channels. PLAY starts it in this computer. TX also sends it as an AES67 stream with eight channels at 24 bits and 48 kHz. AES67 is the standard for sound on an IP network. NEW writes another song for all eight tracks, and the Arpeggio Channel modules let you change the notes.",
+      "controls": [
+        {
+          "name": "PLAY",
+          "does": "Starts and stops the song.",
+          "match": [
+            "[data-arp=\"play\"]"
+          ]
+        },
+        {
+          "name": "TX",
+          "does": "Sends the song on the network. It starts the song too.",
+          "match": [
+            "[data-arp=\"tx\"]"
+          ]
+        },
+        {
+          "name": "TEMPO − and +",
+          "does": "Make the song slower or faster by 4 beats each minute.",
+          "match": [
+            "[data-arp=\"slower\"]"
+          ]
+        },
+        {
+          "name": "Tempo screen",
+          "does": "Shows the tempo, from 40 to 240 beats each minute.",
+          "match": [
+            "#arpBpm"
+          ]
+        },
+        {
+          "name": "NOTE",
+          "does": "Sets the length of the notes that you add on a roll: 1/16, 1/8, 1/4, 1/2 or 1 bar. It starts at 1/8.",
+          "match": [
+            "[data-arp-len]"
+          ]
+        },
+        {
+          "name": "NEW",
+          "does": "Writes a new song on all eight tracks.",
+          "match": [
+            "[data-arp=\"generate\"]"
+          ]
+        },
+        {
+          "name": "CLEAR",
+          "does": "Takes away all the notes of all tracks.",
+          "match": [
+            "[data-arp=\"clear\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send the song as an 8-channel test",
+          "steps": [
+            "Push NEW until you like the song.",
+            "Push TX.",
+            "Pick the stream at the receiver.",
+            "Compare its eight meters with Arpeggio Tracks."
+          ],
+          "result": "The receiver plays the song, and all eight channels agree."
+        },
+        {
+          "title": "write your own song",
+          "steps": [
+            "Push CLEAR.",
+            "Push PLAY.",
+            "Pick a note length at NOTE.",
+            "Click the notes on the rolls of CH 1 to CH 8.",
+            "Set the speed with TEMPO − and +."
+          ],
+          "result": "Your notes play and repeat each four bars."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "PLAY is on, but the song is silent.",
+          "cause": "CLEAR took all the notes away.",
+          "remedy": "Push NEW, or add notes on a roll."
+        },
+        {
+          "sign": "A receiver on the network does not find the song.",
+          "cause": "Only PLAY is on.",
+          "remedy": "Push TX."
+        },
+        {
+          "sign": "A yellow TEST MODE alarm blinks on the control.",
+          "cause": "TEST MODE is off, so the Audio Tap sends no test signal.",
+          "remedy": "Switch TEST MODE on in SETTINGS."
+        },
+        {
+          "sign": "The controls are dim and there is no sound.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": [
+        "NEW and CLEAR replace the notes of all tracks. Your own notes do not come back."
+      ]
+    }
+  ]
+}
