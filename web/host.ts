@@ -29,10 +29,10 @@ export interface GeneratorEngine {
 export interface GeneratorRouter {
   pod33Configuration: Pod33Settings;
   /** The four rear AES (Audio Engineering Society) outputs, each with its own frequency / level / channel (optional for older hosts). */
-  pod33Outputs?: Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>[];
+  pod33Outputs?: Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps' | 'identity'>[];
   /** The output that plays. */
   pod33Out?: number;
-  setPod33Output?(outputIndex: number, patch: Partial<Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>>): void;
+  setPod33Output?(outputIndex: number, patch: Partial<Pick<Pod33Settings, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps' | 'identity'>>): void;
   /** Plays output `outputIndex`: the POD-33 sends it, and the POD-33 runs (optional for older hosts). */
   playPod33Output?(outputIndex: number): void;
   pod33Engaged: boolean;

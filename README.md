@@ -91,8 +91,8 @@ The bucket has four modules, REF 1 to REF 4. Each one is a generator in the Audi
 | 4 | **FREQUENCY R** | Sets the tone of the right side. At L it copies the left side. The other positions are the same as for the left. |
 | 5 | **Scope** | Shows the wave of the tone. |
 | 6 | **CHANNEL** | Selects ST (both sides), L, R, or Ø (one side with opposite polarity). |
-| 7 | **BEEP** | Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second. |
-| 8 | **L ONLY** | Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in. |
+| 7 | **BEEP** | Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second. L1 and L1R2 are the identity patterns. At L1 the left drops one time in each 3 seconds. At L1R2 the left drops one time and the right two times in each 4 seconds. |
+| 8 | **L ONLY** | Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in. The key is dim at L1 and L1R2, where it does nothing. |
 
 #### How to line up a chain at −20 dBFS
 
@@ -1447,7 +1447,7 @@ In the XTM: **REF TONES**, **SPITTERS** and **ARPEGGIO**, in the **TONES** menu 
 
 | Endpoint | |
 |---|---|
-| `POST /api/test_tone` | the POD-33 REF playing |
+| `POST /api/test_tone` | the POD-33 REF playing. `"identity": "none" \| "ebu_stereo" \| "glits"` sets an identity pattern (missing: `none`; an unknown word: an error) |
 | `GET` / `POST /api/mxl/ot157` | the M446 oscillator: `{"on", "freq": 20 … 20000, "level_db": -69 … 1}` (dBFS) |
 | `POST /api/mxl/low_tone` | the POD-33 low tone flow: `{"hz": 400 \| 100}` |
 | `GET` / `POST /api/bitbuddy`, `POST /api/bitbuddy/file` | the M452S BIT SPITTER (through the Web Router) |
@@ -1478,6 +1478,24 @@ To reuse a generator:
 2. Call `fill` for each block of sound. The signal continues from block to block.
 3. Change it while it plays: `set_pair` for one pair of a bank, `set` for the Shepard tone, `set_song` for the arpeggio.
 
+### Tones that say which channel they are
+
+The BEEP knob of a POD-33 has two identity patterns (XTM #434). Each pattern counts from the clock (UTC, the time
+since 1970), so two Taps on one clock drop at the same time.
+
+| BEEP | Word | Pattern | Repeats |
+|---|---|---|---|
+| L1 | `ebu_stereo` | The left is off for 250 ms (EBU Tech 3304) | 3 s |
+| L1R2 | `glits` | The left is off from 0 to 250 ms. The right is off from 500 to 750 ms and from 1000 to 1250 ms | 4 s |
+
+- Under a pattern only L and R of the six channels of the flow carry the tone. The beeps, the pulses and L ONLY do nothing.
+- The tone starts and stops at zero when its frequency is a multiple of 4 Hz (100 Hz, 400 Hz and 1 kHz are).
+- The meter and the scope of the module show the gaps (`identityGate`, XTM `src/core/tone-identity.ts`).
+- A Tap from before the patterns plays a steady tone at L1 and L1R2. The page does not tell this yet.
+- `rust/src/identity.rs` also has the surround signals `blits` (5.1) and `ebu_surround` (5.1, 7.1, 7.1.4, 22.2) with
+  their layouts, turns and generator (`SurroundIdentity`). No module plays them yet: the POD-33S is not built.
+- Not built yet: a second window does not follow a pattern that another window set; the browser player has no pattern.
+
 ## Files
 
 | File | Job |
@@ -1493,6 +1511,7 @@ To reuse a generator:
 | `rust/src/arpeggio/drums.rs` | The drum voices: kick, snare, hats, the choke |
 | `rust/src/arpeggio/synthesizer.rs` | `ArpSynth`: the song played, one frame at a time |
 | `rust/src/shepard.rs` | `Shepard`: the two Shepard tones |
+| `rust/src/identity.rs` | The identity patterns: `stereo_gate`, `stereo_pair`, the layouts, `SurroundIdentity` |
 | `rust/src/nrc.rs` | The NRC time signal |
 | `rust/src/ltc.rs` | The LTC generator: SMPTE ST 12-1 timecode as PCM |
 | `rust/src/ltc/decode.rs` | The LTC decoder: `Word`, `Decoder`, `rate_of` |

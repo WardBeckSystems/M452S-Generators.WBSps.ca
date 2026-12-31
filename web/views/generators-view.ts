@@ -32,6 +32,7 @@ import { ShepardPanel, type BarsFactory } from './shepard-panel';
 import { POD_KNOBS, POD_PANEL, podSettings, podTapes, type PodKnob } from './pod33-panel';
 import { tapBase } from '../../../src/core/tap-base';
 import { escapeMarkup } from '../../../src/core/escape-markup';
+import { identityGate } from '../../../src/core/tone-identity';
 
 /** The Tap's address. Why: the CBC tools and the POST helper call the Tap. */
 const DAEMON = tapBase();
@@ -108,10 +109,10 @@ export class GeneratorsView {
     const router = this.router, referenceIndex = +referenceText, on = this.isReferenceOn(referenceIndex);
     const settings: Pod33Settings = { ...router.pod33Configuration, ...(router.pod33Outputs?.[referenceIndex] ?? {}) };
     const tone = (settings: Pod33Settings, restart: boolean) => ({ freq: settings.freq, freq_r: settings.freqR ?? null, level_db: settings.levelDb, channel: settings.channelMode,
-      beep_hz: settings.beep ?? 0, beep_left: !!settings.beepLeft, pps: settings.pps ?? 0, restart });
+      beep_hz: settings.beep ?? 0, beep_left: !!settings.beepLeft, pps: settings.pps ?? 0, identity: settings.identity ?? 'none', restart });
     const module = `POD-33 Reference Tone · REF ${referenceIndex + 1}`;
     const does = 'Four reference tones to line up to the loudness standards, each its own generator on the Audio Tap (wbs-flow-ref-tone, -2, -3, -4)';
-    const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
+    const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps, identity', lonly: 'beep_left' };
     const key = keyData.irKey ?? '', knob = POD_KNOBS.find((candidate) => candidate.key === key);
     let control: string, value: string, range: string, patch: Partial<Pod33Settings>;
     if (knob) [control, value, range, patch] = [knob.label, knob.legends[knob.positionOf(settings)], `${knob.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
@@ -439,7 +440,9 @@ ${this.arpeggio.html()}
     const gap = settings.pps ? (now * settings.pps) % 1 >= Math.max(0.1, 0.01 * settings.pps) : !!settings.beep && (now * settings.beep) % 1 >= 0.5;
     const amplitude = on ? Math.min(1, 10 ** ((settings.levelDb + 12) / 20)) : 0;
     const leftFrequency = settings.freq || 1000, rightFrequency = settings.freqR || leftFrequency, channelMode = settings.channelMode;
-    const leftAmplitude = channelMode === 'right' || gap ? 0 : amplitude, rightAmplitude = channelMode === 'left' || (gap && !settings.beepLeft) ? 0 : amplitude * (channelMode === 'invert' ? -1 : 1);
+    // under an identity pattern the gaps are the pattern's alone (XTM issue 434)
+    const [leftGap, rightGap] = settings.identity && settings.identity !== 'none' ? identityGate(settings.identity, now).map((plays) => !plays) : [gap, gap && !settings.beepLeft];
+    const leftAmplitude = channelMode === 'right' || leftGap ? 0 : amplitude, rightAmplitude = channelMode === 'left' || rightGap ? 0 : amplitude * (channelMode === 'invert' ? -1 : 1);
     const span = 3 / Math.min(leftFrequency, rightFrequency); // Three cycles of the lower tone across the screen.
     const trace = (traceAmplitude: number, frequency: number, colour: string, verticalOffset: number) => {
       context.strokeStyle = colour; context.lineWidth = 1.4 * pixelRatio; context.shadowColor = colour; context.shadowBlur = 4 * pixelRatio; context.beginPath();
@@ -553,6 +556,8 @@ ${this.arpeggio.html()}
         if (knobElement) this.paintKnob(knobElement, knob, knob.positionOf(settings));
       });
       row.querySelector('[data-ir-key="lonly"].ir-push')?.classList.toggle('active', !!settings.beepLeft);
+      // L ONLY does nothing under an identity pattern: its key goes dim there (XTM issue 434)
+      row.querySelector<HTMLElement>('[data-ir-key="lonly"].ir-push')?.style.setProperty('opacity', settings.identity && settings.identity !== 'none' ? '0.35' : '');
       row.querySelector('.ir-led')?.classList.toggle('lit', !!settings.beepLeft);
       // A reference tone with LEVEL off: the rest of its panel is dim. The LEVEL knob turns it on again.
       row.querySelectorAll('.ir-p:not([data-ir-key="lvl"])').forEach((part) => part.classList.toggle('rc-pod-dim', settings.levelDb <= -100));

@@ -10,6 +10,8 @@
  * views/bit-set-panel.ts, views/generators-view.ts, views/pod33-panel.ts.
  */
 
+import type { StereoIdentity } from '../../../src/core/tone-identity';
+
 /** The settings of one POD-33 reference tone. Why: the Web Router keeps them, and the generator plays them. */
 export interface Pod33Settings {
   freq: number;            // 100, 400, 1000, 0 (silence).
@@ -19,6 +21,8 @@ export interface Pod33Settings {
   beep?: number;
   /** Beep the left channel only (the right stays steady): a stereo ident. */
   beepLeft?: boolean;
+  /** The stereo identity pattern (XTM issue 434); absent = none. With a pattern, the beeps and the pulses do nothing. */
+  identity?: StereoIdentity;
   /** Pulses per second (1, 2, 10): a 10 millisecond burst of a 400 hertz square on each tick of the UTC (Coordinated Universal Time) second; 0 / absent = none. */
   pps?: number;
   levelDb: number;         // 0, -6, -12, -14, -18, -20, -24, -40, -50, -60, -100 (off).

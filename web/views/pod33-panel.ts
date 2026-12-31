@@ -8,6 +8,7 @@
  */
 
 import type { Pod33Settings } from '../sources/generator-configs';
+import type { StereoIdentity } from '../../../src/core/tone-identity';
 import { tapeStore } from '../../../src/modules/masking-tape';
 import type { Panel, PanelKnob } from '../../../src/modules/insert-rack';
 
@@ -29,8 +30,18 @@ const frequencyLegend = (frequency: number) => (frequency >= 1000 ? `${frequency
 const LEVELS = [-100, -40, -24, -20, -18, -14, -12, 0];
 /** The CHANNEL positions. Why: the CHANNEL knob. */
 const CHANNEL_MODES = ['stereo', 'left', 'right', 'invert'] as const;
-/** The `BEEP` positions [beep, pulses per second]: steady, 1 … 4 beeps each second, then 1, 2 and 10 PPS (pulses per second) (one or the other, not both). Why: the BEEP knob. */
-const BEEPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 10]];
+/**
+ * The `BEEP` positions [beep, pulses per second, identity pattern]: steady, 1 … 4 beeps each second, 1, 2 and 10 PPS
+ * (pulses per second), then the two identity patterns of XTM (Ward-Beck XTM console) issue 434: L1 (`ebu_stereo`: the left drops one time) and
+ * L1R2 (`glits`: the left one time, the right two times). One of them, never two. Why: the BEEP knob.
+ */
+const BEEPS: [number, number, StereoIdentity][] = [[0, 0, 'none'], [1, 0, 'none'], [2, 0, 'none'], [3, 0, 'none'], [4, 0, 'none'], [0, 1, 'none'], [0, 2, 'none'], [0, 10, 'none'], [0, 0, 'ebu_stereo'], [0, 0, 'glits']];
+/** The BEEP position of a setting: a pattern first (the Tap plays it and nothing else), then the pulses, then the beeps. */
+const beepPosition = (settings: Pod33Settings): number => {
+  const identity = settings.identity ?? 'none';
+  const [beep, pulses] = identity !== 'none' ? [0, 0] : [settings.pps ? 0 : settings.beep ?? 0, settings.pps ?? 0];
+  return Math.max(0, BEEPS.findIndex((position) => position[0] === beep && position[1] === pulses && position[2] === identity));
+};
 /** The reference tone panel's knobs. Why: the panel, the paint, the turn and the API (Application Programming Interface) card read them. */
 export const POD_KNOBS: PodKnob[] = [
   { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...FREQUENCIES_HERTZ.map(frequencyLegend)], at: [14, 118], diameter: 11, cap: 'black',
@@ -42,8 +53,8 @@ export const POD_KNOBS: PodKnob[] = [
     positionOf: (settings) => Math.max(0, LEVELS.indexOf(settings.levelDb)), set: (position) => ({ levelDb: LEVELS[position] }) },
   { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 64], diameter: 11, cap: 'black',
     positionOf: (settings) => Math.max(0, CHANNEL_MODES.indexOf(settings.channelMode as typeof CHANNEL_MODES[number])), set: (position) => ({ channelMode: CHANNEL_MODES[position] }) },
-  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 64], diameter: 11, cap: 'black', small: true,
-    positionOf: (settings) => Math.max(0, BEEPS.findIndex(([beepCount, pulsesPerSecond]) => beepCount === (settings.pps ? 0 : settings.beep ?? 0) && pulsesPerSecond === (settings.pps ?? 0))), set: (position) => ({ beep: BEEPS[position][0], pps: BEEPS[position][1] }) },
+  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P', 'L1', 'L1R2'], at: [39.54, 64], diameter: 11, cap: 'black', small: true,
+    positionOf: beepPosition, set: (position) => ({ beep: BEEPS[position][0], pps: BEEPS[position][1], identity: BEEPS[position][2] }) },
 ];
 /** Gives the panel item of a reference tone knob. Why: panelHtml draws PanelKnob items. */
 const knobOf = (podKnob: PodKnob): PanelKnob => ({

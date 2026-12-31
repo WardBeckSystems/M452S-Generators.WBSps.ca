@@ -50,14 +50,14 @@
         },
         {
           "name": "BEEP",
-          "does": "Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second.",
+          "does": "Selects a steady tone at OFF, 1 to 4 beeps each second, or 1P, 2P and 10P: 1, 2 or 10 pulses each second. L1 and L1R2 are the identity patterns. At L1 the left drops one time in each 3 seconds. At L1R2 the left drops one time and the right two times in each 4 seconds.",
           "match": [
             "[data-ir-key=\"beep\"]"
           ]
         },
         {
           "name": "L ONLY",
-          "does": "Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in.",
+          "does": "Lets only the left side beep, while the right side stays steady. Its red lamp is lit while it is in. The key is dim at L1 and L1R2, where it does nothing.",
           "match": [
             "[data-ir-key=\"lonly\"]"
           ]

@@ -38,6 +38,11 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    meter and the console meters show the tone.
 2. Set CHANNEL to Ø 180°. Make sure that the phase meter goes to −1. Set BEEP to 1 PPS. Make sure that the tone beeps
    on the UTC second.
+2a. Identity patterns (XTM #434; needs a stereo path and headphones, or a crossed stereo cable). Set CHANNEL to ST and
+   BEEP to L1: the left drops for a quarter of a second in each 3 seconds, and the right never drops. Set BEEP to
+   L1R2: in each 4 seconds the left drops one time, then the right two times. Cross the pair: the wrong side drops
+   first. Listen for a click at each drop (there must be none at 1 kHz). On a 5.1 meter of the flow, only L and R
+   move. With two Taps on one clock, the drops come at the same time. This step is not tested by a program.
 3. Open TONES → SPITTERS. On the M452S BIT SPITTER, change LEVEL. Make sure that its micro POD-22 bars
    follow. On XTM EXTRAS, select a SOURCE (pink noise, sweep, walking 1s) and a LINE FAULT. Make sure that the receiving meters show it.
 4. On the M452S SET module, push TX. Make sure that each pair module shows its output pair at the foot (AES 1/2 …). Make sure that its flow shows in DISCOVERY and in the transmitters. Make sure
