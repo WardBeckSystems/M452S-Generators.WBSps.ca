@@ -4,7 +4,7 @@
 use wbs_generators::spitter8::{Pair8, SpitterBank};
 
 fn main() {
-    let tone = Pair8 { pattern: "tone".into(), tone_hz: 1000.0, level_db: Some(-20.0), ..Pair8::default() };
+    let tone = Pair8 { pattern: "tone".into(), tone_hertz: 1000.0, level_decibels: Some(-20.0), ..Pair8::default() };
     let pink = Pair8 { pattern: "pink".into(), ..tone.clone() };
     let mut bank = SpitterBank::new(&[tone, pink], 4, 48_000.0);
     let mut out = Vec::new(); // one vector for each channel

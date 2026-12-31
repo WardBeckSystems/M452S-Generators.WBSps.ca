@@ -31,7 +31,7 @@ struct Voice {
 ///
 /// Why: the Tap's arpeggio flow writes its 8 channels from it. (`ArpSynth`: arpeggio synthesizer; the name is kept, the
 /// Tap's arpeggio flow imports it.)
-pub struct ArpSynth {
+pub struct ArpeggioSynthesizer {
     /// The song that plays (`set_song` changes it).
     pub song: Song,
     rate: f64,
@@ -44,10 +44,10 @@ pub struct ArpSynth {
     hits: u64,
 }
 
-impl ArpSynth {
+impl ArpeggioSynthesizer {
     /// Makes a player for `song` at `rate`. Why: one for the arpeggio flow.
-    pub fn new(song: Song, rate: f64) -> ArpSynth {
-        ArpSynth {
+    pub fn new(song: Song, rate: f64) -> ArpeggioSynthesizer {
+        ArpeggioSynthesizer {
             song,
             rate,
             position: 0,
@@ -76,7 +76,7 @@ impl ArpSynth {
             channel_samples.resize(frame_count, 0.0);
         }
         let samples_per_step = self.song.samples_per_step(self.rate);
-        let gains: Vec<f64> = self.song.tracks.iter().map(|track| track.level_db.map(|decibels| 10f64.powf(decibels / 20.0)).unwrap_or(0.0)).collect();
+        let gains: Vec<f64> = self.song.tracks.iter().map(|track| track.level_decibels.map(|decibels| 10f64.powf(decibels / 20.0)).unwrap_or(0.0)).collect();
         for frame in 0..frame_count {
             // A step starts on this sample: its notes start.
             let position = self.position as f64;
@@ -100,12 +100,12 @@ impl ArpSynth {
                             kind: track.wave,
                             frequency: self.song.frequency(note.pitch),
                             phase: 0.0,
-                            velocity: note.vel,
-                            gate: (note.len as f64 * samples_per_step * 0.92) as u64,
+                            velocity: note.velocity,
+                            gate: (note.length as f64 * samples_per_step * 0.92) as u64,
                             envelope: 0.0,
                             releasing: false,
                             age: 0,
-                            drum: track.wave.is_drum().then(|| Box::new(Hit::new(track.wave, track.tune_hz, track.decay_ms, self.rate, self.hits))),
+                            drum: track.wave.is_drum().then(|| Box::new(Hit::new(track.wave, track.tune_hertz, track.decay_milliseconds, self.rate, self.hits))),
                         });
                     }
                 }

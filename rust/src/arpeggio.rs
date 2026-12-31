@@ -23,7 +23,7 @@
 
 mod drums;
 mod synthesizer;
-pub use synthesizer::ArpSynth;
+pub use synthesizer::ArpeggioSynthesizer;
 
 /// The bars in a song. Why: the roll is 4 bars long.
 pub const BARS: usize = 4;
@@ -162,17 +162,17 @@ pub struct Note {
     /// 0 … STEPS-1.
     pub step: usize,
     /// The steps that it lasts (1 … STEPS).
-    pub len: usize,
+    pub length: usize,
     /// 0 … PITCHES-1 above `base_midi`.
     pub pitch: usize,
     /// The velocity, 0 … 1.
-    pub vel: f64,
+    pub velocity: f64,
 }
 
 impl Note {
     /// Makes a note, with each value put in its range. Why: the generator and the editor make notes from any numbers.
     pub fn new(step: usize, length: usize, pitch: usize, velocity: f64) -> Note {
-        Note { step: step % STEPS, len: length.clamp(1, STEPS), pitch: pitch.min(PITCHES - 1), vel: velocity.clamp(0.0, 1.0) }
+        Note { step: step % STEPS, length: length.clamp(1, STEPS), pitch: pitch.min(PITCHES - 1), velocity: velocity.clamp(0.0, 1.0) }
     }
 }
 
@@ -187,11 +187,11 @@ pub struct Track {
     /// The voice that plays it.
     pub wave: Wave,
     /// dBFS; None = muted.
-    pub level_db: Option<f64>,
+    pub level_decibels: Option<f64>,
     /// Drums only: the kick's pitch, the snare's body, the hats' high-pass (hertz).
-    pub tune_hz: f64,
+    pub tune_hertz: f64,
     /// Drums only: the time to fall 60 decibels (milliseconds).
-    pub decay_ms: f64,
+    pub decay_milliseconds: f64,
     /// Its notes, in any order.
     pub notes: Vec<Note>,
 }
@@ -200,7 +200,7 @@ impl Track {
     /// Makes an empty track with the drum defaults of its wave. Why: `Song::empty` makes the eight tracks.
     pub fn new(name: &str, wave: Wave, level_decibels: f64) -> Track {
         let (tune_hertz, decay_milliseconds) = wave.drum_defaults();
-        Track { name: name.into(), wave, level_db: Some(level_decibels), tune_hz: tune_hertz, decay_ms: decay_milliseconds, notes: Vec::new() }
+        Track { name: name.into(), wave, level_decibels: Some(level_decibels), tune_hertz, decay_milliseconds, notes: Vec::new() }
     }
 
     /// Sets a new wave. A change of wave also sets the tune and decay of the new wave.
@@ -209,7 +209,7 @@ impl Track {
     pub fn set_wave(&mut self, wave: Wave) {
         if wave != self.wave {
             self.wave = wave;
-            (self.tune_hz, self.decay_ms) = wave.drum_defaults();
+            (self.tune_hertz, self.decay_milliseconds) = wave.drum_defaults();
         }
     }
 
@@ -220,16 +220,16 @@ impl Track {
         }
         let (lowest, highest) = self.wave.tune_range();
         if let Some(tune) = tune_hertz {
-            self.tune_hz = tune.clamp(lowest, highest);
+            self.tune_hertz = tune.clamp(lowest, highest);
         }
         if let Some(decay) = decay_milliseconds {
-            self.decay_ms = decay.clamp(10.0, 2000.0);
+            self.decay_milliseconds = decay.clamp(10.0, 2000.0);
         }
     }
 
     /// Adds a note at that step and pitch, or removes the note that covers them. Why: a click on the roll.
     pub fn toggle(&mut self, step: usize, pitch: usize, length: usize) {
-        let covers = |note: &Note| note.pitch == pitch && (step + STEPS - note.step) % STEPS < note.len;
+        let covers = |note: &Note| note.pitch == pitch && (step + STEPS - note.step) % STEPS < note.length;
         if let Some(note_index) = self.notes.iter().position(covers) {
             self.notes.remove(note_index);
         } else {
@@ -426,7 +426,7 @@ mod tests {
             assert_eq!(song.tracks.len(), TRACKS);
             for track in &song.tracks {
                 assert!(!track.notes.is_empty(), "seed {seed}: {} has notes", track.name);
-                assert!(track.notes.iter().all(|note| note.step < STEPS && note.pitch < PITCHES && note.len >= 1));
+                assert!(track.notes.iter().all(|note| note.step < STEPS && note.pitch < PITCHES && note.length >= 1));
             }
         }
         assert_eq!(Song::generate(7), Song::generate(7), "same seed, same song");
@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn plays_eight_channels_in_time() {
-        let mut player = ArpSynth::new(Song::generate(3), 48000.0);
+        let mut player = ArpeggioSynthesizer::new(Song::generate(3), 48000.0);
         let mut out = Vec::new();
         let samples_per_step = player.song.samples_per_step(48000.0) as usize;
         let mut peaks = [0f64; TRACKS];
@@ -456,8 +456,8 @@ mod tests {
     #[test]
     fn muted_track_is_silent_and_toggle_edits() {
         let mut song = Song::generate(2);
-        song.tracks[0].level_db = None;
-        let mut player = ArpSynth::new(song, 48000.0);
+        song.tracks[0].level_decibels = None;
+        let mut player = ArpeggioSynthesizer::new(song, 48000.0);
         let mut out = Vec::new();
         player.fill(&mut out, 4800);
         assert!(out[0].iter().all(|sample| *sample == 0.0));
@@ -473,7 +473,7 @@ mod tests {
 
     /// Peak and RMS (root mean square) of one channel over `sample_count` samples of a song.
     fn render(song: Song, channel: usize, sample_count: usize) -> (f64, f64, Vec<f64>) {
-        let mut player = ArpSynth::new(song, 48000.0);
+        let mut player = ArpeggioSynthesizer::new(song, 48000.0);
         let mut out = Vec::new();
         let mut all = Vec::new();
         while all.len() < sample_count {
@@ -492,7 +492,7 @@ mod tests {
         }
         let drum_track = &mut song.tracks[4];
         drum_track.set_wave(wave);
-        drum_track.level_db = Some(0.0);
+        drum_track.level_decibels = Some(0.0);
         for &step in steps {
             drum_track.notes.push(Note::new(step, 1, 0, 1.0));
         }
@@ -520,9 +520,9 @@ mod tests {
         assert!(crossings(100.0) > crossings(40.0) + 5);
         let mut track = Track::new("x", Wave::Kick, -6.0);
         track.set_drum(Some(5.0), Some(1e6));
-        assert_eq!((track.tune_hz, track.decay_ms), (20.0, 2000.0), "clamped");
+        assert_eq!((track.tune_hertz, track.decay_milliseconds), (20.0, 2000.0), "clamped");
         track.set_wave(Wave::HatOpen);
-        assert_eq!((track.tune_hz, track.decay_ms), Wave::HatOpen.drum_defaults());
+        assert_eq!((track.tune_hertz, track.decay_milliseconds), Wave::HatOpen.drum_defaults());
     }
 
     #[test]

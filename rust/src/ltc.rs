@@ -45,9 +45,9 @@ pub struct Rate {
     pub model: &'static str,
     /// The frame rate is `num` (the numerator) / `den` (the denominator) each second. Both names are kept: the
     /// Studio-Clock module reads them.
-    pub num: u64,
+    pub numerator: u64,
     /// The lower part of the frame rate.
-    pub den: u64,
+    pub denominator: u64,
     /// True for drop frame labels.
     pub drop: bool,
 }
@@ -55,11 +55,11 @@ pub struct Rate {
 impl Rate {
     /// Gives the frames each second of the labels (30 for 29.97). Why: the frame field counts to this number.
     pub fn nominal(&self) -> u64 {
-        self.num.div_ceil(self.den)
+        self.numerator.div_ceil(self.denominator)
     }
     /// Gives the real frames each second. Why: the reader and the tests compare rates.
     pub fn fps(&self) -> f64 {
-        self.num as f64 / self.den as f64
+        self.numerator as f64 / self.denominator as f64
     }
     /// Gives the name of the rate ("29.97 DF", "25"). Why: the face and `rate_of` show it.
     pub fn name(&self) -> String {
@@ -73,18 +73,18 @@ impl Rate {
 ///
 /// Why: one TC generator for each rate.
 pub const RATES: [Rate; 7] = [
-    Rate { key: "24", model: "TC24", num: 24, den: 1, drop: false },
-    Rate { key: "25", model: "TC25", num: 25, den: 1, drop: false },
-    Rate { key: "29df", model: "TC29", num: 30000, den: 1001, drop: true },
-    Rate { key: "30", model: "TC30", num: 30, den: 1, drop: false },
-    Rate { key: "59df", model: "TC59", num: 60000, den: 1001, drop: true },
-    Rate { key: "60", model: "TC60", num: 60, den: 1, drop: false },
-    Rate { key: "100", model: "TC100", num: 100, den: 1, drop: false },
+    Rate { key: "24", model: "TC24", numerator: 24, denominator: 1, drop: false },
+    Rate { key: "25", model: "TC25", numerator: 25, denominator: 1, drop: false },
+    Rate { key: "29df", model: "TC29", numerator: 30000, denominator: 1001, drop: true },
+    Rate { key: "30", model: "TC30", numerator: 30, denominator: 1, drop: false },
+    Rate { key: "59df", model: "TC59", numerator: 60000, denominator: 1001, drop: true },
+    Rate { key: "60", model: "TC60", numerator: 60, denominator: 1, drop: false },
+    Rate { key: "100", model: "TC100", numerator: 100, denominator: 1, drop: false },
 ];
 
 /// The seconds in one day (`DAY_S`: day, seconds; the name is kept, the timecode modules import it). Why: the labels
 /// wrap at midnight.
-pub const DAY_S: u64 = 86_400;
+pub const DAY_SECONDS: u64 = 86_400;
 /// The output level: half scale, −6 dBFS. Why: each generator uses one fixed level, and the tests check it.
 pub const LEVEL: f64 = 0.5;
 /// The width of each edge, as a part of one second (1 / 20000 s = 50 microseconds, 40 microseconds from 10 % to 90 %).
@@ -96,19 +96,19 @@ const EDGES_EACH_SECOND: i128 = 20_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tc {
     /// Hours.
-    pub h: u32,
+    pub hours: u32,
     /// Minutes.
-    pub m: u32,
+    pub minutes: u32,
     /// Seconds.
-    pub s: u32,
+    pub seconds: u32,
     /// Frames.
-    pub f: u32,
+    pub frames: u32,
 }
 
 impl std::fmt::Display for Tc {
     /// Writes "HH:MM:SS:FF". Why: the face, the log and the tests show labels this way.
     fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(formatter, "{:02}:{:02}:{:02}:{:02}", self.h, self.m, self.s, self.f)
+        write!(formatter, "{:02}:{:02}:{:02}:{:02}", self.hours, self.minutes, self.seconds, self.frames)
     }
 }
 
@@ -130,7 +130,7 @@ pub fn label(rate: &Rate, frame_number: u64) -> Tc {
     };
     let frames = label_number % frames_per_second;
     let seconds = label_number / frames_per_second;
-    Tc { h: ((seconds / 3600) % 24) as u32, m: ((seconds / 60) % 60) as u32, s: (seconds % 60) as u32, f: frames as u32 }
+    Tc { hours: ((seconds / 3600) % 24) as u32, minutes: ((seconds / 60) % 60) as u32, seconds: (seconds % 60) as u32, frames: frames as u32 }
 }
 
 /// Gives the frames for each label at a rate: 1 up to 30 fps, 2 at 59.94 / 60, 4 at 100.
@@ -156,12 +156,12 @@ pub struct UserBits {
     /// The eight groups of 4 bits, group 1 first.
     pub groups: [u8; 8],
     /// The binary group flags BGF0, BGF1, BGF2.
-    pub bgf: [bool; 3],
+    pub binary_group_flags: [bool; 3],
 }
 
 impl UserBits {
     /// No user bits. Why: the default of each word.
-    pub const NONE: UserBits = UserBits { groups: [0; 8], bgf: [false; 3] };
+    pub const NONE: UserBits = UserBits { groups: [0; 8], binary_group_flags: [false; 3] };
 
     /// Gives the SMPTE ST 309 date and time zone (YYMMDD form): groups 1-2 the day, 3-4 the month, 5-6 the year (units
     /// first), 7-8 the zone code. BGF2 is set (BGF0 clear) to tell a reader. `zone_minutes` is east of UTC (Coordinated
@@ -180,13 +180,13 @@ impl UserBits {
         let year = year % 100;
         UserBits {
             groups: [(day % 10) as u8, (day / 10) as u8, (month % 10) as u8, (month / 10) as u8, (year % 10) as u8, (year / 10) as u8, code & 0xF, code >> 4],
-            bgf: [false, false, true],
+            binary_group_flags: [false, false, true],
         }
     }
 
     /// Gives the groups as hexadecimal digits, group 1 first (as `Word::user` reads them; the name `hex` is kept, the LTC
     /// module calls it). Why: the API and the tests compare them.
-    pub fn hex(&self) -> String {
+    pub fn hexadecimal(&self) -> String {
         self.groups.iter().map(|group| format!("{:X}", group & 0xF)).collect()
     }
 }
@@ -194,27 +194,27 @@ impl UserBits {
 /// Gives the 80 bits of a word (bit 0 first) that carries `user_bits`. Why: the generator builds each word with its user bits.
 pub fn word_with_user_bits(rate: &Rate, timecode: Tc, user_bits: &UserBits) -> [bool; 80] {
     let frames_per_label = group(rate.nominal());
-    let frame_in_group = timecode.f % frames_per_label;
-    let timecode = Tc { f: timecode.f / frames_per_label, ..timecode };
+    let frame_in_group = timecode.frames % frames_per_label;
+    let timecode = Tc { frames: timecode.frames / frames_per_label, ..timecode };
     let mut bits = [false; 80];
     let mut put = |at: usize, width: usize, value: u32| (0..width).for_each(|bit| bits[at + bit] = value >> bit & 1 == 1);
-    put(0, 4, timecode.f % 10);
-    put(8, 2, timecode.f / 10);
-    put(16, 4, timecode.s % 10);
-    put(24, 3, timecode.s / 10);
-    put(32, 4, timecode.m % 10);
-    put(40, 3, timecode.m / 10);
-    put(48, 4, timecode.h % 10);
-    put(56, 2, timecode.h / 10);
+    put(0, 4, timecode.frames % 10);
+    put(8, 2, timecode.frames / 10);
+    put(16, 4, timecode.seconds % 10);
+    put(24, 3, timecode.seconds / 10);
+    put(32, 4, timecode.minutes % 10);
+    put(40, 3, timecode.minutes / 10);
+    put(48, 4, timecode.hours % 10);
+    put(56, 2, timecode.hours / 10);
     for (group_index, nibble) in user_bits.groups.iter().enumerate() {
         put(4 + 8 * group_index, 4, *nibble as u32 & 0xF);
     }
     bits[10] = rate.drop;
     if frames_per_label == 1 {
         let (flag_zero, flag_two) = if rate.nominal() == 25 { (27, 43) } else { (43, 59) };
-        bits[flag_zero] = user_bits.bgf[0];
-        bits[58] = user_bits.bgf[1];
-        bits[flag_two] = user_bits.bgf[2];
+        bits[flag_zero] = user_bits.binary_group_flags[0];
+        bits[58] = user_bits.binary_group_flags[1];
+        bits[flag_two] = user_bits.binary_group_flags[2];
     }
     if frames_per_label > 1 {
         bits[27] = frame_in_group & 1 == 1;
@@ -294,7 +294,7 @@ impl Ltc {
     /// Gives sample `day_sample` since midnight as half cells in an exact ratio: (numerator, denominator).
     /// Why: `value` and `flat` place the sample between the edges without rounding.
     fn position(&self, day_sample: u64) -> (i128, i128) {
-        (day_sample as i128 * (self.rate.num * 160) as i128, (self.sample_rate * self.rate.den) as i128)
+        (day_sample as i128 * (self.rate.numerator * 160) as i128, (self.sample_rate * self.rate.denominator) as i128)
     }
 
     /// Gives the value of sample `day_sample` since midnight: ±LEVEL, or a point on the ramp of the nearest edge.
@@ -308,7 +308,7 @@ impl Ltc {
             return level;
         }
         // The distance from the edge, in edge widths: (numerator − edge · denominator) / (160 · fps · sample_rate) seconds.
-        let widths = ((numerator - edge * denominator) * EDGES_EACH_SECOND) as f64 / (self.sample_rate as i128 * (self.rate.num * 160) as i128) as f64;
+        let widths = ((numerator - edge * denominator) * EDGES_EACH_SECOND) as f64 / (self.sample_rate as i128 * (self.rate.numerator * 160) as i128) as f64;
         level * (2.0 * widths).clamp(-1.0, 1.0)
     }
 
@@ -319,7 +319,7 @@ impl Ltc {
         let next_edge = numerator / denominator + 1;
         // The ramp starts half an edge width before the edge: in samples, the edge's own place less sample rate / 40000.
         let samples_each_second = self.sample_rate as i128;
-        let ratio = (self.rate.num * 160) as i128;
+        let ratio = (self.rate.numerator * 160) as i128;
         let ramp_start = (next_edge * denominator * 2 * EDGES_EACH_SECOND - samples_each_second * ratio).div_euclid(ratio * 2 * EDGES_EACH_SECOND);
         let previous_ramp_end = ((next_edge - 1) * denominator * 2 * EDGES_EACH_SECOND + samples_each_second * ratio).div_euclid(ratio * 2 * EDGES_EACH_SECOND);
         if (day_sample as i128) <= previous_ramp_end {
@@ -334,7 +334,7 @@ impl Ltc {
     /// at 30 frames a second): 8 long divisions for each sample made the always-on timecode the first cost of an idle Tap
     /// (Ward-Beck-Audio-Tap#38). The samples are the same, to the bit.
     pub fn fill(&mut self, day_sample: u64, out: &mut [f64]) {
-        let day = DAY_S * self.sample_rate;
+        let day = DAY_SECONDS * self.sample_rate;
         let mut written = 0;
         while written < out.len() {
             let sample = (day_sample + written as u64) % day;
@@ -347,7 +347,7 @@ impl Ltc {
 
     /// Gives the label at sample `day_sample` since midnight. Why: the face and the API show the label now.
     pub fn label_at(&self, day_sample: u64) -> Tc {
-        let frame_number = (day_sample % (DAY_S * self.sample_rate)) as u128 * self.rate.num as u128 / (self.sample_rate * self.rate.den) as u128;
+        let frame_number = (day_sample % (DAY_SECONDS * self.sample_rate)) as u128 * self.rate.numerator as u128 / (self.sample_rate * self.rate.denominator) as u128;
         label(&self.rate, frame_number as u64)
     }
 }
@@ -359,12 +359,12 @@ mod tests {
     #[test]
     fn st309_user_bits() {
         let user_bits = UserBits::st309(2026, 12, 10, -5 * 60);
-        assert_eq!(user_bits.hex(), "01216250", "day 10, month 12, year 26, zone 05 (UTC-5)");
-        assert_eq!(UserBits::st309(2026, 1, 2, 60).hex(), "20106252", "UTC+1 = 25");
-        assert_eq!(UserBits::st309(2026, 1, 2, 330).hex(), "20106293", "half hours undefined (39)");
+        assert_eq!(user_bits.hexadecimal(), "01216250", "day 10, month 12, year 26, zone 05 (UTC-5)");
+        assert_eq!(UserBits::st309(2026, 1, 2, 60).hexadecimal(), "20106252", "UTC+1 = 25");
+        assert_eq!(UserBits::st309(2026, 1, 2, 330).hexadecimal(), "20106293", "half hours undefined (39)");
         for key in ["24", "25", "29df", "30"] {
             let rate = rate_by_key(key);
-            let bits = word_with_user_bits(&rate, Tc { h: 1, m: 2, s: 3, f: 4 }, &user_bits);
+            let bits = word_with_user_bits(&rate, Tc { hours: 1, minutes: 2, seconds: 3, frames: 4 }, &user_bits);
             let read_back = Word::of(&bits, 0, 1);
             assert_eq!(read_back.user, "01216250", "{key}: the groups read back");
             assert!(read_back.parity_ok, "{key}: still an even word");
@@ -383,7 +383,7 @@ mod tests {
     fn fill_is_the_mean_of_each_sample() {
         for rate in RATES {
             for sample_rate in [44_100u32, 48_000, 96_000] {
-                let day = DAY_S * sample_rate as u64;
+                let day = DAY_SECONDS * sample_rate as u64;
                 for (start, sample_count) in [(0, 9_000), (12_345_677, 241), (day - 3_001, 7_000), (day / 2 + 7, 1)] {
                     let (mut filled, mut reference) = (Ltc::new(rate, sample_rate), Ltc::new(rate, sample_rate));
                     let mut out = vec![9.0; sample_count];
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn word_sync_and_even_parity() {
         for rate in RATES {
-            let bits = word(&rate, Tc { h: 23, m: 59, s: 59, f: (rate.nominal() - 1) as u32 });
+            let bits = word(&rate, Tc { hours: 23, minutes: 59, seconds: 59, frames: (rate.nominal() - 1) as u32 });
             let sync: String = bits[64..].iter().map(|bit| if *bit { '1' } else { '0' }).collect();
             assert_eq!(sync, "0011111111111101");
             assert_eq!(bits.iter().filter(|bit| !**bit).count() % 2, 0, "{}", rate.key);
@@ -486,9 +486,9 @@ mod tests {
                 let words: Vec<Word> = quieter.chunks(256).flat_map(|block| decoder.push(block)).collect();
                 assert!(words.len() as f64 >= rate.fps() * 2.0 - 4.0, "{} @ {sample_rate}: {} words", rate.key, words.len());
                 let last = words.last().unwrap();
-                assert!(last.tc.h == 10 && last.tc.m == 20 && last.tc.s == 31, "{} @ {sample_rate}: {}", rate.key, last.tc);
+                assert!(last.tc.hours == 10 && last.tc.minutes == 20 && last.tc.seconds == 31, "{} @ {sample_rate}: {}", rate.key, last.tc);
                 assert!(words.iter().all(|word| word.parity_ok && word.drop == rate.drop));
-                let highest_frame = words.iter().map(|word| word.tc.f).max().unwrap();
+                let highest_frame = words.iter().map(|word| word.tc.frames).max().unwrap();
                 assert_eq!(rate_of(highest_frame, last.drop), rate.name(), "{} @ {sample_rate}", rate.key);
                 assert!((decoder.fps() - rate.fps()).abs() < rate.fps() * 0.02, "{} @ {sample_rate}: frames a second {}", rate.key, decoder.fps());
             }

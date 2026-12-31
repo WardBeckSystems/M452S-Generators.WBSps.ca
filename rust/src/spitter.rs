@@ -22,7 +22,7 @@ pub const SWEEP_SECONDS: f64 = 10.0;
 #[derive(Clone)]
 pub struct SpitterFile {
     /// Stereo samples, left and right in turn (`pcm`: pulse-code modulation; the name is kept, the Tap fills it).
-    pub pcm: Arc<Vec<f32>>,
+    pub samples: Arc<Vec<f32>>,
     /// The sample rate of the file (hertz).
     pub rate: f64,
 }
@@ -32,7 +32,7 @@ pub struct SpitterFile {
 /// Why: the Tap makes a `SpitterSynth` from these settings for each pair. The field names are kept: the Tap's patch bay
 /// builds them (`b_off`, `lin`).
 #[derive(Clone)]
-pub struct SpitterParams {
+pub struct SpitterParameters {
     /// sweep (rising) | sweepdown (falling) | sweeplin (linear) | tone | pink | white | brown | walk1s | prbs | minmax | file
     pub pattern: String,
     /// dBFS; None = OFF.
@@ -44,7 +44,7 @@ pub struct SpitterParams {
     /// Channel B is out of phase (180°).
     pub invert: bool,
     /// Channel B is muted (`b_off`: channel B off).
-    pub b_off: bool,
+    pub second_channel_off: bool,
     /// External clock with no reference: the clock stopped.
     pub muted: bool,
     /// clean | noise | badeq | jitter | drop | slip | biphase | noclock
@@ -53,7 +53,7 @@ pub struct SpitterParams {
     pub file: Option<SpitterFile>,
     /// The linear sweep's START and STOP (hertz) and TIME (seconds): `sweeplin` only (XTM.WBSps.ca#145, the M412 mode).
     /// STOP under START sweeps down.
-    pub lin: LinSweep,
+    pub linear: LinearSweep,
 }
 
 /// The linear sweep's START, STOP (hertz) and TIME (seconds). The field names are kept: the Tap's patch bay builds them.
@@ -61,37 +61,37 @@ pub struct SpitterParams {
 /// Why: a linear sweep spends the same time in every hertz, for a few high frequency response measurements
 /// (DSP (digital signal processing) Modules Audit 2026-12-13, 2026|59, item 3.8; the M412 Selectable Frequency Oscillator's sweep mode).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LinSweep {
+pub struct LinearSweep {
     /// START (hertz).
-    pub start_hz: f64,
+    pub start_hertz: f64,
     /// STOP (hertz).
-    pub stop_hz: f64,
+    pub stop_hertz: f64,
     /// TIME of one sweep (seconds).
-    pub time_s: f64,
+    pub time_seconds: f64,
 }
 
-impl Default for LinSweep {
+impl Default for LinearSweep {
     /// 20 hertz → 20 kilohertz in SWEEP_SECONDS. Why: the same band and period as the log sweep.
     fn default() -> Self {
-        LinSweep { start_hz: 20.0, stop_hz: 20000.0, time_s: SWEEP_SECONDS }
+        LinearSweep { start_hertz: 20.0, stop_hertz: 20000.0, time_seconds: SWEEP_SECONDS }
     }
 }
 
-impl LinSweep {
+impl LinearSweep {
     /// Gives the frequency at `seconds` (the sweep repeats each TIME). Why: the frequency rises by the same hertz each
     /// second.
     pub fn frequency_at(&self, seconds: f64) -> f64 {
-        let time = self.time_s.max(0.1);
-        self.start_hz + (self.stop_hz - self.start_hz) * ((seconds % time) / time)
+        let time = self.time_seconds.max(0.1);
+        self.start_hertz + (self.stop_hertz - self.start_hertz) * ((seconds % time) / time)
     }
 }
 
-impl Default for SpitterParams {
+impl Default for SpitterParameters {
     /// The panel's start: sweep at −20 dBFS, 1 kilohertz, clean. Why: a new pair starts with a signal that shows on a meter.
     fn default() -> Self {
-        SpitterParams {
+        SpitterParameters {
             pattern: "sweep".into(), level: Some(-20.0), tone: 1000.0, cycle: false, invert: false,
-            b_off: false, muted: false, fault: "clean".into(), file: None, lin: LinSweep::default(),
+            second_channel_off: false, muted: false, fault: "clean".into(), file: None, linear: LinearSweep::default(),
         }
     }
 }
@@ -99,8 +99,8 @@ impl Default for SpitterParams {
 /// The synthesizer of one Bit Spitter pair: the source, channel B and the line fault, one stereo frame at a time.
 ///
 /// Why: the Tap's Bit Spitter flows and the SET's banks play it. The state continues across blocks.
-pub struct SpitterSynth {
-    settings: SpitterParams,
+pub struct SpitterSynthesizer {
+    settings: SpitterParameters,
     sample_rate: f64,
     /// The samples played since the start.
     sample_index: u64,
@@ -122,10 +122,10 @@ pub struct SpitterSynth {
     delay_write: usize,
 }
 
-impl SpitterSynth {
+impl SpitterSynthesizer {
     /// Makes a synthesizer with the settings `settings` at `sample_rate`. Why: a pair starts again when its settings change.
-    pub fn new(settings: SpitterParams, sample_rate: f64) -> Self {
-        SpitterSynth {
+    pub fn new(settings: SpitterParameters, sample_rate: f64) -> Self {
+        SpitterSynthesizer {
             settings, sample_rate, sample_index: 0, phase: 0.0, shift_register: 0x7ace, seed: 0x2545f491, pink: [0.0; 7], brown: 0.0,
             file_position: 0.0, low_pass: (0.0, 0.0), event_in: (sample_rate * 0.5) as i64, event_left: 0, last: (0.0, 0.0),
             delay_left: [0.0; 256], delay_right: [0.0; 256], delay_write: 0,
@@ -168,7 +168,7 @@ impl SpitterSynth {
             }
             "sweeplin" => {
                 // START → STOP, linear: the same hertz added each second (XTM.WBSps.ca#145).
-                let frequency = self.settings.lin.frequency_at(self.sample_index as f64 / rate);
+                let frequency = self.settings.linear.frequency_at(self.sample_index as f64 / rate);
                 let value = amplitude * self.phase.sin();
                 self.phase = (self.phase + TWO_PI * frequency / rate) % TWO_PI;
                 value
@@ -205,13 +205,13 @@ impl SpitterSynth {
             }
             "file" => {
                 let Some(file) = &self.settings.file else { return (0.0, 0.0) };
-                let frames = file.pcm.len() / 2;
+                let frames = file.samples.len() / 2;
                 if frames == 0 {
                     return (0.0, 0.0);
                 }
                 let frame = self.file_position as usize % frames;
                 self.file_position = (self.file_position + file.rate / rate) % frames as f64;
-                return (amplitude * file.pcm[2 * frame] as f64, amplitude * file.pcm[2 * frame + 1] as f64);
+                return (amplitude * file.samples[2 * frame] as f64, amplitude * file.samples[2 * frame + 1] as f64);
             }
             _ => {
                 let bit = (self.shift_register ^ (self.shift_register >> 1)) & 1;
@@ -227,7 +227,7 @@ impl SpitterSynth {
     /// Why: the callers take one frame at a time into their rings.
     pub fn next(&mut self) -> (f64, f64) {
         let (mut first_channel_sample, mut second_channel_sample) = self.source();
-        if self.settings.b_off {
+        if self.settings.second_channel_off {
             second_channel_sample = 0.0;
         } else {
             if self.settings.invert {
@@ -337,14 +337,14 @@ impl SpitterSynth {
 mod tests {
     use super::*;
 
-    fn run(settings: SpitterParams, frame_count: usize) -> Vec<(f64, f64)> {
-        let mut synthesizer = SpitterSynth::new(settings, 48000.0);
+    fn run(settings: SpitterParameters, frame_count: usize) -> Vec<(f64, f64)> {
+        let mut synthesizer = SpitterSynthesizer::new(settings, 48000.0);
         (0..frame_count).map(|_| synthesizer.next()).collect()
     }
 
     #[test]
     fn tone_level_and_second_channel() {
-        let settings = SpitterParams { pattern: "tone".into(), level: Some(-20.0), invert: true, ..Default::default() };
+        let settings = SpitterParameters { pattern: "tone".into(), level: Some(-20.0), invert: true, ..Default::default() };
         let out = run(settings, 4800);
         let peak = out.iter().map(|frame| frame.0.abs()).fold(0.0, f64::max);
         assert!((peak - 0.1).abs() < 0.002, "peak {peak}");
@@ -354,7 +354,7 @@ mod tests {
     #[test]
     fn noises_are_bounded_and_live() {
         for pattern in ["pink", "white", "brown"] {
-            let out = run(SpitterParams { pattern: pattern.into(), level: Some(0.0), ..Default::default() }, 48000);
+            let out = run(SpitterParameters { pattern: pattern.into(), level: Some(0.0), ..Default::default() }, 48000);
             let root_mean_square = (out.iter().map(|frame| frame.0 * frame.0).sum::<f64>() / out.len() as f64).sqrt();
             assert!(root_mean_square > 0.05 && out.iter().all(|frame| frame.0.abs() <= 1.5), "{pattern} root mean square {root_mean_square}");
         }
@@ -362,8 +362,8 @@ mod tests {
 
     #[test]
     fn sweep_is_the_default_and_climbs() {
-        assert_eq!(SpitterParams::default().pattern, "sweep");
-        let mut synthesizer = SpitterSynth::new(SpitterParams { level: Some(-20.0), ..Default::default() }, 48000.0);
+        assert_eq!(SpitterParameters::default().pattern, "sweep");
+        let mut synthesizer = SpitterSynthesizer::new(SpitterParameters { level: Some(-20.0), ..Default::default() }, 48000.0);
         // The zero crossings in the first and the last 100 milliseconds of a sweep: low frequency, then high frequency.
         let low = count_crossings(4800, &mut synthesizer);
         for _ in 0..(48000 * 9 + 38400) { synthesizer.next(); }
@@ -373,7 +373,7 @@ mod tests {
 
     #[test]
     fn sweepdown_falls() {
-        let mut synthesizer = SpitterSynth::new(SpitterParams { pattern: "sweepdown".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
+        let mut synthesizer = SpitterSynthesizer::new(SpitterParameters { pattern: "sweepdown".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
         let high = count_crossings(4800, &mut synthesizer);
         for _ in 0..(48000 * 9 + 38400) { synthesizer.next(); }
         let low = count_crossings(4800, &mut synthesizer);
@@ -381,7 +381,7 @@ mod tests {
     }
 
     /// The zero crossings of channel A in the next `frame_count` frames. Why: the sweep tests count them.
-    fn count_crossings(frame_count: usize, synthesizer: &mut SpitterSynth) -> usize {
+    fn count_crossings(frame_count: usize, synthesizer: &mut SpitterSynthesizer) -> usize {
         let mut crossings = 0;
         let mut last = 0.0;
         for _ in 0..frame_count {
@@ -394,7 +394,7 @@ mod tests {
 
     /// The zero crossings in each 100 milliseconds window of `seconds` seconds. Why: a sine of a frequency crosses zero
     /// twice that frequency times a second.
-    fn crossings(synthesizer: &mut SpitterSynth, seconds: usize) -> Vec<f64> {
+    fn crossings(synthesizer: &mut SpitterSynthesizer, seconds: usize) -> Vec<f64> {
         let mut out = Vec::new();
         let mut last = 0.0;
         for _ in 0..seconds * 10 {
@@ -413,10 +413,10 @@ mod tests {
     fn sweeplin_zero_crossing_rate_rises_linearly() {
         // The done-when of XTM.WBSps.ca#145: 20 hertz → 20 kilohertz in 10 seconds. The crossings per 100 milliseconds
         // window go up by the same step each window (a straight line), against the log sweep, whose steps grow.
-        let mut synthesizer = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
+        let mut synthesizer = SpitterSynthesizer::new(SpitterParameters { pattern: "sweeplin".into(), level: Some(-20.0), ..Default::default() }, 48000.0);
         let linear_crossings = crossings(&mut synthesizer, 10);
         // The fit: window number, expected 2 × mean frequency of the window × 0.1 seconds.
-        let linear = LinSweep::default();
+        let linear = LinearSweep::default();
         for (window, got) in linear_crossings.iter().enumerate() {
             let want = 2.0 * linear.frequency_at((window as f64 + 0.5) * 0.1) * 0.1;
             assert!((got - want).abs() <= 2.0 + want * 0.005, "window {window}: {got} crossings, want {want}");
@@ -426,7 +426,7 @@ mod tests {
         let mean = steps.iter().sum::<f64>() / steps.len() as f64;
         assert!((mean - 39.96).abs() < 0.5, "the step per window {mean} (1998 Hz/s × 0.1 s × 2 crossings × 0.1 s)");
         assert!(steps.iter().all(|step| (step - mean).abs() <= 4.0), "linear: every step about {mean}: {steps:?}");
-        let mut log = SpitterSynth::new(SpitterParams { level: Some(-20.0), ..Default::default() }, 48000.0);
+        let mut log = SpitterSynthesizer::new(SpitterParameters { level: Some(-20.0), ..Default::default() }, 48000.0);
         let log_crossings = crossings(&mut log, 10);
         let (first, last) = (log_crossings[2] - log_crossings[1], log_crossings[98] - log_crossings[97]);
         assert!(last > 20.0 * first.max(1.0), "the log sweep's steps grow ({first} then {last}): the lin sweep is not the log one");
@@ -436,32 +436,32 @@ mod tests {
     fn sweeplin_start_stop_time() {
         // START 1 kilohertz, STOP 2 kilohertz, TIME 1 second: 200 crossings in the first 100 milliseconds (about 1.05
         // kilohertz), about 390 in the last; then it starts again. STOP under START sweeps down.
-        let up = LinSweep { start_hz: 1000.0, stop_hz: 2000.0, time_s: 1.0 };
-        let mut synthesizer = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(0.0), lin: up, ..Default::default() }, 48000.0);
+        let up = LinearSweep { start_hertz: 1000.0, stop_hertz: 2000.0, time_seconds: 1.0 };
+        let mut synthesizer = SpitterSynthesizer::new(SpitterParameters { pattern: "sweeplin".into(), level: Some(0.0), linear: up, ..Default::default() }, 48000.0);
         let counted = crossings(&mut synthesizer, 2);
         assert!((counted[0] - 210.0).abs() <= 3.0 && (counted[9] - 390.0).abs() <= 3.0 && (counted[10] - 210.0).abs() <= 3.0, "{counted:?}");
-        let down = LinSweep { start_hz: 2000.0, stop_hz: 1000.0, time_s: 1.0 };
-        let mut synthesizer = SpitterSynth::new(SpitterParams { pattern: "sweeplin".into(), level: Some(0.0), lin: down, ..Default::default() }, 48000.0);
+        let down = LinearSweep { start_hertz: 2000.0, stop_hertz: 1000.0, time_seconds: 1.0 };
+        let mut synthesizer = SpitterSynthesizer::new(SpitterParameters { pattern: "sweeplin".into(), level: Some(0.0), linear: down, ..Default::default() }, 48000.0);
         let counted = crossings(&mut synthesizer, 1);
         assert!((counted[0] - 390.0).abs() <= 3.0 && (counted[9] - 210.0).abs() <= 3.0, "{counted:?}");
     }
 
     #[test]
     fn faults() {
-        let base = SpitterParams { pattern: "tone".into(), level: Some(-20.0), ..Default::default() };
-        let out = run(SpitterParams { fault: "noclock".into(), ..base.clone() }, 1000);
+        let base = SpitterParameters { pattern: "tone".into(), level: Some(-20.0), ..Default::default() };
+        let out = run(SpitterParameters { fault: "noclock".into(), ..base.clone() }, 1000);
         assert!(out.iter().all(|frame| *frame == (0.0, 0.0)));
-        let out = run(SpitterParams { fault: "drop".into(), ..base.clone() }, 48000 * 4);
+        let out = run(SpitterParameters { fault: "drop".into(), ..base.clone() }, 48000 * 4);
         assert!(out.windows(480).any(|window| window.iter().all(|frame| *frame == (0.0, 0.0))), "a dropout");
-        let out = run(SpitterParams { fault: "biphase".into(), ..base }, 48000 * 3);
+        let out = run(SpitterParameters { fault: "biphase".into(), ..base }, 48000 * 3);
         assert!(out.iter().any(|frame| frame.0.abs() > 0.15), "crackle above the tone");
     }
 
     #[test]
     fn file_loops() {
         let pcm: Vec<f32> = (0..200).flat_map(|frame| [frame as f32 / 1000.0, -(frame as f32) / 1000.0]).collect();
-        let file = SpitterFile { pcm: Arc::new(pcm), rate: 48000.0 };
-        let out = run(SpitterParams { pattern: "file".into(), level: Some(0.0), file: Some(file), ..Default::default() }, 450);
+        let file = SpitterFile { samples: Arc::new(pcm), rate: 48000.0 };
+        let out = run(SpitterParameters { pattern: "file".into(), level: Some(0.0), file: Some(file), ..Default::default() }, 450);
         assert!((out[205].0 - 0.005).abs() < 1e-6 && (out[205].1 + 0.005).abs() < 1e-6);
     }
 }

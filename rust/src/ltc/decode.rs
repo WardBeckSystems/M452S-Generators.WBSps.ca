@@ -42,10 +42,10 @@ impl Word {
         let field = |at: usize, width: usize| (0..width).map(|bit| (bits[at + bit] as u32) << bit).sum::<u32>();
         let frame_in_group = if frames_per_label > 1 { bits[27] as u32 + 2 * (bits[43] as u32) * (frames_per_label > 2) as u32 } else { 0 };
         let tc = Tc {
-            h: field(56, 2) * 10 + field(48, 4),
-            m: field(40, 3) * 10 + field(32, 4),
-            s: field(24, 3) * 10 + field(16, 4),
-            f: (field(8, 2) * 10 + field(0, 4)) * frames_per_label + frame_in_group,
+            hours: field(56, 2) * 10 + field(48, 4),
+            minutes: field(40, 3) * 10 + field(32, 4),
+            seconds: field(24, 3) * 10 + field(16, 4),
+            frames: (field(8, 2) * 10 + field(0, 4)) * frames_per_label + frame_in_group,
         };
         let user: String = (0..8).map(|group| format!("{:X}", field(4 + 8 * group, 4))).collect();
         Word {

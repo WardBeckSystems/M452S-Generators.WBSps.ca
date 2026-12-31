@@ -8,7 +8,7 @@
 //!
 //! Used by: the Tap's Bit Spitter SET flows (`/api/bitspitter/<n>`).
 
-use crate::spitter::{SpitterParams, SpitterSynth};
+use crate::spitter::{SpitterParameters, SpitterSynthesizer};
 
 /// The AES pairs on the 8-channel spitter. Why: `Spitter8` has a fixed width.
 pub const PAIRS: usize = 4;
@@ -25,11 +25,11 @@ pub struct Pair8 {
     /// sweep (rising) | sweepdown (falling) | tone | pink | white | brown | walk1s | prbs | minmax
     pub pattern: String,
     /// dBFS; None = OFF.
-    pub level_db: Option<f64>,
+    pub level_decibels: Option<f64>,
     /// The TONE frequency (hertz).
-    pub tone_hz: f64,
+    pub tone_hertz: f64,
     /// same | cycle | invert | off
-    pub ch_b: String,
+    pub second_channel: String,
     /// clean | noise | badeq | jitter | drop | slip | biphase | noclock
     pub fault: String,
 }
@@ -37,21 +37,21 @@ pub struct Pair8 {
 impl Default for Pair8 {
     /// The same start as `SpitterParams::default`, channel B the same. Why: a pair that the caller does not give.
     fn default() -> Self {
-        let defaults = SpitterParams::default();
-        Pair8 { pattern: defaults.pattern, level_db: defaults.level, tone_hz: defaults.tone, ch_b: "same".into(), fault: defaults.fault }
+        let defaults = SpitterParameters::default();
+        Pair8 { pattern: defaults.pattern, level_decibels: defaults.level, tone_hertz: defaults.tone, second_channel: "same".into(), fault: defaults.fault }
     }
 }
 
 impl Pair8 {
     /// Gives the `SpitterParams` that this pair plays. Why: `SpitterBank` makes each synthesizer from them.
-    pub fn params(&self) -> SpitterParams {
-        SpitterParams {
+    pub fn params(&self) -> SpitterParameters {
+        SpitterParameters {
             pattern: self.pattern.clone(),
-            level: self.level_db,
-            tone: self.tone_hz,
-            cycle: self.ch_b == "cycle",
-            invert: self.ch_b == "invert",
-            b_off: self.ch_b == "off",
+            level: self.level_decibels,
+            tone: self.tone_hertz,
+            cycle: self.second_channel == "cycle",
+            invert: self.second_channel == "invert",
+            second_channel_off: self.second_channel == "off",
             fault: self.fault.clone(),
             ..Default::default()
         }
@@ -77,7 +77,7 @@ pub fn pairs_for(channels: usize) -> usize {
 pub struct SpitterBank {
     sample_rate: f64,
     channels: usize,
-    pairs: Vec<SpitterSynth>,
+    pairs: Vec<SpitterSynthesizer>,
 }
 
 impl SpitterBank {
@@ -90,7 +90,7 @@ impl SpitterBank {
         SpitterBank {
             sample_rate,
             channels,
-            pairs: (0..pairs_for(channels)).map(|pair_index| SpitterSynth::new(pairs.get(pair_index).unwrap_or(&default_pair).params(), sample_rate)).collect(),
+            pairs: (0..pairs_for(channels)).map(|pair_index| SpitterSynthesizer::new(pairs.get(pair_index).unwrap_or(&default_pair).params(), sample_rate)).collect(),
         }
     }
 
@@ -110,7 +110,7 @@ impl SpitterBank {
     /// Why: a change on one module of the SET must not interrupt the other pairs.
     pub fn set_pair(&mut self, pair_index: usize, pair: &Pair8) {
         if pair_index < self.pairs.len() {
-            self.pairs[pair_index] = SpitterSynth::new(pair.params(), self.sample_rate);
+            self.pairs[pair_index] = SpitterSynthesizer::new(pair.params(), self.sample_rate);
         }
     }
 
@@ -188,7 +188,7 @@ mod tests {
     use super::*;
 
     fn pair(pattern: &str, level: Option<f64>, second_channel_mode: &str, fault: &str) -> Pair8 {
-        Pair8 { pattern: pattern.into(), level_db: level, tone_hz: 1000.0, ch_b: second_channel_mode.into(), fault: fault.into() }
+        Pair8 { pattern: pattern.into(), level_decibels: level, tone_hertz: 1000.0, second_channel: second_channel_mode.into(), fault: fault.into() }
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod tests {
     fn a_pair_matches_the_stereo_spitter() {
         let third = pair("pink", Some(-12.0), "cycle", "badeq");
         let mut eight_channels = Spitter8::new(&[Pair8::default(), Pair8::default(), third.clone(), Pair8::default()], 48000.0);
-        let mut stereo = SpitterSynth::new(third.params(), 48000.0);
+        let mut stereo = SpitterSynthesizer::new(third.params(), 48000.0);
         for _ in 0..48000 {
             let frame = eight_channels.next();
             assert_eq!((frame[4], frame[5]), stereo.next());
@@ -257,7 +257,7 @@ mod tests {
     fn one_channel_is_pair_one_a() {
         let pink = pair("pink", Some(-12.0), "same", "noise");
         let mut bank = SpitterBank::new(&[pink.clone()], 1, 48000.0);
-        let mut stereo = SpitterSynth::new(pink.params(), 48000.0);
+        let mut stereo = SpitterSynthesizer::new(pink.params(), 48000.0);
         let mut frame = [0.0];
         for _ in 0..4800 {
             bank.next_into(&mut frame);

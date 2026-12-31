@@ -29,7 +29,7 @@ pub const LOW_FADE: f64 = TOP_FADE / 4.0;
 pub const LEVEL_RANGE: (f64, f64) = (-60.0, 0.0);
 /// The range of the time of one octave, seconds (the name is kept: the Tap's Shepard flows import it). Why: as for the
 /// level.
-pub const OCTAVE_S_RANGE: (f64, f64) = (0.5, 60.0);
+pub const OCTAVE_SECONDS_RANGE: (f64, f64) = (0.5, 60.0);
 /// The time constant of a level change, seconds. Why: a step of the knob gives no click.
 const SMOOTH_SECONDS: f64 = 0.02;
 /// The frames between two exact looks at the gain and the pitch. Why: two thirds of a millisecond at 48 kilohertz, in
@@ -81,7 +81,7 @@ impl Shepard {
     /// Sets the level of the loudest voice (dBFS) and the time of one octave (seconds). Why: the LEVEL and SPEED knobs.
     pub fn set(&mut self, level_dbfs: f64, octave_seconds: f64) {
         self.want = 10f64.powf(level_dbfs.clamp(LEVEL_RANGE.0, LEVEL_RANGE.1) / 20.0);
-        self.octave_seconds = octave_seconds.clamp(OCTAVE_S_RANGE.0, OCTAVE_S_RANGE.1);
+        self.octave_seconds = octave_seconds.clamp(OCTAVE_SECONDS_RANGE.0, OCTAVE_SECONDS_RANGE.1);
     }
 
     /// Sets the absolute sample index of the next sample. Why: two Taps on the same International Atomic Time play the same place.
